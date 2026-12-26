@@ -1,0 +1,1362 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Qui de nous deux ?</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            creme: '#FAF7F5',
+            carte: '#FFFDFB',
+            bordeaux: '#6E1D33',
+            bordeauxDark: '#4E1223',
+            roseDoux: '#F3E4E8',
+            orDoux: '#C89D54',
+            encre: '#2A181E',
+            muet: '#7A636A'
+          },
+          fontFamily: {
+            serif: ['Georgia', 'Cambria', 'Times New Roman', 'serif'],
+            sans: ['system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    html, body {
+      height: 100dvh;
+      max-width: 100vw;
+      overflow-x: hidden;
+      background-color: #FAF7F5;
+      color: #2A181E;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    input, select, textarea, button {
+      font-size: 16px;
+    }
+
+    @keyframes floatHeart {
+      0% { transform: translateY(0) scale(0.85); opacity: 0; }
+      15% { opacity: 0.45; }
+      85% { opacity: 0.35; }
+      100% { transform: translateY(-105vh) scale(1.15); opacity: 0; }
+    }
+
+    @keyframes fallHeart {
+      0% { transform: translateY(-10vh) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(105vh) rotate(320deg); opacity: 0; }
+    }
+
+    @keyframes playfulShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-7px) rotate(-1deg); }
+      40% { transform: translateX(7px) rotate(1deg); }
+      60% { transform: translateX(-5px) rotate(-0.5deg); }
+      80% { transform: translateX(5px) rotate(0.5deg); }
+    }
+
+    @keyframes popJoy {
+      0% { transform: scale(0.85); opacity: 0; }
+      60% { transform: scale(1.06); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+
+    @keyframes pulseBeat {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.18); }
+    }
+
+    .bg-heart {
+      position: fixed;
+      bottom: -40px;
+      pointer-events: none;
+      z-index: 0;
+      animation: floatHeart linear infinite;
+    }
+
+    .falling-heart {
+      position: fixed;
+      top: -30px;
+      pointer-events: none;
+      z-index: 60;
+      animation: fallHeart 1.8s ease-in forwards;
+    }
+
+    .animate-shake {
+      animation: playfulShake 0.45s ease-in-out;
+    }
+
+    .animate-pop {
+      animation: popJoy 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .animate-beat {
+      animation: pulseBeat 1.3s ease-in-out infinite;
+    }
+
+    .safe-bottom {
+      padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+    }
+
+    @keyframes cardIn {
+      from { opacity: 0; transform: translateY(12px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes choicePop {
+      0% { transform: scale(1); }
+      45% { transform: scale(1.08); }
+      100% { transform: scale(1); }
+    }
+
+    @keyframes buttonTouch {
+      0% { transform: scale(1); }
+      45% { transform: scale(0.94); }
+      100% { transform: scale(1); }
+    }
+
+    @keyframes countdownFade {
+      0% { opacity: 0; }
+      100% { opacity: 1; }
+    }
+
+    @keyframes timerWarning {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.16); color: #A61B35; }
+    }
+
+    @keyframes sparkle {
+      0% { transform: scale(0) rotate(0deg); opacity: 1; }
+      100% { transform: scale(1.8) rotate(180deg); opacity: 0; }
+    }
+
+    .screen-enter {
+      animation: cardIn 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .choice-selected {
+      animation: choicePop 0.28s ease-out;
+    }
+
+    .button-touched {
+      animation: buttonTouch 0.22s ease-out;
+    }
+
+    .countdown-number {
+      animation: countdownFade 0.55s ease-out;
+    }
+
+    .timer-warning {
+      animation: timerWarning 0.6s ease-in-out infinite;
+    }
+
+    .sparkle {
+      position: fixed;
+      pointer-events: none;
+      z-index: 65;
+      animation: sparkle 0.9s ease-out forwards;
+      color: #C89D54;
+    }
+  </style>
+</head>
+<body class="flex flex-col items-center justify-start min-h-[100dvh] w-full overflow-x-hidden">
+  <div id="ambient-hearts" aria-hidden="true"></div>
+  <div id="burst-layer" aria-hidden="true"></div>
+
+  <main class="relative z-10 w-full max-w-md flex-1 flex flex-col px-3 py-3 sm:py-5 gap-3 min-w-0">
+    <!-- En-tête compact -->
+    <header class="text-center pt-1">
+      <div class="inline-flex items-center gap-1.5 text-xs tracking-widest uppercase text-orDoux font-semibold">
+        <span>Deux cœurs</span>
+        <span class="text-bordeaux animate-beat">♥</span>
+        <span>Une histoire</span>
+      </div>
+      <h1 class="font-serif text-2xl sm:text-3xl text-bordeaux font-bold mt-0.5">
+        Qui de nous deux ?
+      </h1>
+      <div class="mt-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-muet">
+        Jeu pour jeunes amoureux
+      </div>
+      <button id="btn-sound" type="button"
+        class="absolute right-3 top-2 w-9 h-9 rounded-full bg-white border border-roseDoux text-bordeaux shadow-sm"
+        aria-label="Activer ou désactiver le son" title="Son activé">🔊</button>
+    </header>
+
+    <!-- ÉCRAN 1 : ACCUEIL -->
+    <section id="screen-home" class="bg-carte border border-roseDoux rounded-3xl p-4 sm:p-5 shadow-sm flex flex-col gap-4">
+      <div id="host-options" class="grid grid-cols-2 gap-2.5">
+        <div class="col-span-2 grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="player1-name" class="block text-xs font-semibold uppercase tracking-wider text-muet mb-1">
+              Ton prénom
+            </label>
+            <input id="player1-name" type="text" maxlength="24" autocomplete="given-name" placeholder="Ex. Alex"
+              class="w-full min-w-0 rounded-2xl border border-roseDoux bg-white px-3 py-2.5 text-encre font-medium focus:outline-none focus:border-bordeaux" />
+          </div>
+          <div>
+            <label for="player2-name" class="block text-xs font-semibold uppercase tracking-wider text-muet mb-1">
+              Prénom de ton/ta partenaire
+            </label>
+            <input id="player2-name" type="text" maxlength="24" autocomplete="off" placeholder="Ex. Sam"
+              class="w-full min-w-0 rounded-2xl border border-roseDoux bg-white px-3 py-2.5 text-encre font-medium focus:outline-none focus:border-bordeaux" />
+          </div>
+        </div>
+        <p class="col-span-2 text-[11px] text-muet">Ces prénoms apparaîtront dans la partie et le lien d’invitation.</p>
+        <div>
+          <label for="question-count" class="block text-xs font-semibold uppercase tracking-wider text-muet mb-1">
+            Questions
+          </label>
+          <select id="question-count" class="w-full rounded-2xl border border-roseDoux bg-white px-3 py-2.5 text-encre font-medium focus:outline-none focus:border-bordeaux">
+            <option value="5">5</option>
+            <option value="10" selected>10</option>
+            <option value="15">15</option>
+            <option value="20">20</option>
+            <option value="25">25</option>
+            <option value="30">30</option>
+            <option value="35">35</option>
+            <option value="40">40</option>
+            <option value="45">45</option>
+            <option value="50">50</option>
+          </select>
+        </div>
+        <div>
+          <label for="theme-select" class="block text-xs font-semibold uppercase tracking-wider text-muet mb-1">
+            Thème
+          </label>
+          <select id="theme-select" class="w-full rounded-2xl border border-roseDoux bg-white px-3 py-2.5 text-encre font-medium focus:outline-none focus:border-bordeaux">
+            <option value="all" selected>Tout (115)</option>
+            <option value="nostalgie">Nostalgie</option>
+            <option value="coeur">Cœur</option>
+            <option value="caractere">Caractère</option>
+            <option value="distance">Distance</option>
+            <option value="avenir">Nos projets</option>
+            <option value="humour">Humour & Fun</option>
+            <option value="couple">Petites habitudes</option>
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label for="room-input" class="block text-xs font-semibold uppercase tracking-wider text-muet mb-1">
+          Code du salon
+        </label>
+        <input id="room-input" type="text" maxlength="16" value="JH-2026"
+          class="w-full rounded-2xl border border-roseDoux bg-white px-3.5 py-2.5 text-encre font-semibold tracking-wider uppercase focus:outline-none focus:border-bordeaux" />
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5 pt-1">
+        <button id="btn-create" type="button" class="py-3 px-4 rounded-2xl bg-bordeaux text-white font-semibold hover:bg-bordeauxDark transition active:scale-[0.98]">
+          Créer
+        </button>
+        <button id="btn-join" type="button" class="py-3 px-4 rounded-2xl bg-roseDoux text-bordeaux font-semibold hover:bg-[#ead4da] transition active:scale-[0.98]">
+          Rejoindre
+        </button>
+      </div>
+    </section>
+
+    <!-- ÉCRAN 2 : SALLE D'ATTENTE -->
+    <section id="screen-lobby" class="hidden bg-carte border border-roseDoux rounded-3xl p-4 sm:p-5 shadow-sm flex flex-col gap-4">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <div class="text-xs text-muet uppercase tracking-wider">Salon</div>
+          <div id="lobby-room-code" class="font-bold text-lg text-bordeaux tracking-wider">JH-2026</div>
+        </div>
+        <button id="btn-leave-lobby" type="button" class="text-xs font-semibold px-3 py-1.5 rounded-full bg-roseDoux text-bordeaux">
+          Quitter
+        </button>
+      </div>
+
+      <div class="grid grid-cols-3 items-center text-center bg-creme rounded-2xl p-3 border border-roseDoux">
+        <div class="flex flex-col items-center gap-1">
+          <div id="badge-player1" class="w-11 h-11 rounded-full bg-roseDoux text-bordeaux font-bold flex items-center justify-center text-sm">1</div>
+          <span id="lobby-player1-name" class="text-xs font-semibold">Joueur 1</span>
+          <span id="status-player1" class="text-[11px] text-muet">Hors ligne</span>
+        </div>
+        <div class="text-2xl text-bordeaux animate-beat">♥</div>
+        <div class="flex flex-col items-center gap-1">
+          <div id="badge-player2" class="w-11 h-11 rounded-full bg-roseDoux text-bordeaux font-bold flex items-center justify-center text-sm">2</div>
+          <span id="lobby-player2-name" class="text-xs font-semibold">Joueur 2</span>
+          <span id="status-player2" class="text-[11px] text-muet">Hors ligne</span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <a id="btn-whatsapp" href="#" target="_blank" rel="noopener noreferrer"
+          class="text-center py-2.5 px-3 rounded-2xl bg-[#1F7A4C] text-white font-semibold text-sm hover:opacity-95 transition">
+          WhatsApp
+        </a>
+        <button id="btn-copy-link" type="button"
+          class="py-2.5 px-3 rounded-2xl bg-white border border-roseDoux text-bordeaux font-semibold text-sm hover:bg-creme transition">
+          Copier le lien
+        </button>
+      </div>
+
+      <div class="flex flex-col gap-2">
+        <button id="btn-ready" type="button"
+          class="w-full py-3.5 rounded-2xl bg-bordeaux text-white font-bold shadow-sm hover:bg-bordeauxDark transition active:scale-[0.98]">
+          Je suis prêt(e) ♥
+        </button>
+        <button id="btn-solo-start" type="button"
+          class="w-full py-2 rounded-xl bg-roseDoux/70 text-bordeaux text-xs font-semibold hover:bg-roseDoux transition">
+          Tester seul (lancer maintenant)
+        </button>
+      </div>
+    </section>
+
+    <!-- COMPTE À REBOURS -->
+    <section id="screen-countdown" class="hidden bg-carte border border-roseDoux rounded-3xl p-8 text-center shadow-sm">
+      <div class="text-xs uppercase tracking-widest text-muet mb-2">Préparez vos cœurs</div>
+      <div id="countdown-num" class="countdown-number font-serif text-6xl font-bold text-bordeaux">3</div>
+    </section>
+
+    <!-- ÉCRAN 3 : JEU -->
+    <section id="screen-game" class="hidden bg-carte border border-roseDoux rounded-3xl p-4 sm:p-5 shadow-sm flex flex-col gap-3.5">
+      <div class="flex items-center justify-between text-xs font-semibold text-muet">
+        <span id="q-progress">Question 1 / 10</span>
+        <span id="q-theme" class="px-2.5 py-0.5 rounded-full bg-roseDoux text-bordeaux">Cœur</span>
+        <span id="q-timer" class="font-bold text-bordeaux text-sm">15s</span>
+      </div>
+
+      <div class="w-full h-1.5 bg-roseDoux rounded-full overflow-hidden">
+        <div id="timer-bar" class="h-full bg-bordeaux transition-all duration-300" style="width: 100%"></div>
+      </div>
+
+      <div class="flex items-center justify-between bg-creme px-3.5 py-2 rounded-2xl border border-roseDoux text-sm font-bold">
+        <span>Score : <span id="score-val" class="text-bordeaux">0</span></span>
+        <span id="other-status" class="text-xs font-medium text-muet">En attente…</span>
+      </div>
+
+      <div id="question-card" class="bg-creme border border-roseDoux rounded-2xl p-4 text-center min-h-[96px] flex items-center justify-center">
+        <p id="question-text" class="font-serif text-lg sm:text-xl text-encre leading-snug"></p>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2">
+        <button type="button" data-choice="player1" class="choice-btn py-3 px-2 rounded-2xl border-2 border-roseDoux bg-white font-semibold text-sm hover:border-bordeaux transition">
+          Joueur 1
+        </button>
+        <button type="button" data-choice="player2" class="choice-btn py-3 px-2 rounded-2xl border-2 border-roseDoux bg-white font-semibold text-sm hover:border-bordeaux transition">
+          Joueur 2
+        </button>
+        <button type="button" data-choice="Les deux" class="choice-btn py-3 px-2 rounded-2xl border-2 border-roseDoux bg-white font-semibold text-sm hover:border-bordeaux transition">
+          Les deux
+        </button>
+      </div>
+
+      <div id="reveal-box" class="hidden rounded-2xl p-3.5 text-center border border-roseDoux bg-white">
+        <div id="reveal-verdict" class="font-bold text-base"></div>
+        <div id="reveal-detail" class="text-xs text-muet mt-1"></div>
+        <button id="btn-next" type="button" class="mt-3 w-full py-2.5 rounded-xl bg-bordeaux text-white font-semibold text-sm">
+          Question suivante
+        </button>
+      </div>
+    </section>
+
+    <!-- ÉCRAN 4 : FIN -->
+    <section id="screen-end" class="hidden bg-carte border border-roseDoux rounded-3xl p-5 text-center shadow-sm flex flex-col gap-3.5">
+      <div class="text-3xl text-bordeaux animate-beat">♥</div>
+      <h2 class="font-serif text-2xl font-bold text-bordeaux">Partie terminée</h2>
+      <p id="final-score" class="text-lg font-semibold text-encre"></p>
+      <p id="final-message" class="text-sm text-muet"></p>
+      <button id="btn-replay" type="button" class="w-full py-3 rounded-2xl bg-bordeaux text-white font-semibold">
+        Rejouer
+      </button>
+    </section>
+
+    <!-- CHAT COMPACT (ANTI-ZOOM & SANS DÉBORDEMENT) -->
+    <section id="chat-panel" class="hidden bg-carte border border-roseDoux rounded-3xl p-3 shadow-sm flex flex-col gap-2 min-w-0 safe-bottom">
+      <div id="chat-messages" class="max-h-36 overflow-y-auto flex flex-col gap-1.5 pr-1 min-w-0"></div>
+
+      <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+        <button type="button" class="emoji-btn px-2 py-1 rounded-full bg-creme border border-roseDoux text-sm shrink-0">♥</button>
+        <button type="button" class="emoji-btn px-2 py-1 rounded-full bg-creme border border-roseDoux text-sm shrink-0">😂</button>
+        <button type="button" class="emoji-btn px-2 py-1 rounded-full bg-creme border border-roseDoux text-sm shrink-0">😘</button>
+        <button type="button" class="emoji-btn px-2 py-1 rounded-full bg-creme border border-roseDoux text-sm shrink-0">🥺</button>
+        <button type="button" class="emoji-btn px-2 py-1 rounded-full bg-creme border border-roseDoux text-sm shrink-0">🔥</button>
+      </div>
+
+      <form id="chat-form" class="flex items-center gap-2 min-w-0">
+        <input id="chat-input" type="text" placeholder="Un petit mot…" autocomplete="off"
+          class="flex-1 min-w-0 rounded-2xl border border-roseDoux bg-white px-3.5 py-2 text-encre focus:outline-none focus:border-bordeaux" />
+        <button type="submit" class="shrink-0 px-4 py-2 rounded-2xl bg-bordeaux text-white font-semibold">
+          Envoyer
+        </button>
+      </form>
+    </section>
+  </main>
+
+  <script>
+    const QUESTIONS = [
+      // Nostalgie (30)
+      { id: 1, theme: 'nostalgie', text: "Qui garde le plus nos vieux souvenirs en tête ?" },
+      { id: 2, theme: 'nostalgie', text: "Qui se souvient mieux de notre première vraie discussion ?" },
+      { id: 3, theme: 'nostalgie', text: "Qui a changé le plus depuis qu'on se connaît ?" },
+      { id: 4, theme: 'nostalgie', text: "Qui relit nos anciens messages quand ça manque ?" },
+      { id: 5, theme: 'nostalgie', text: "Qui était le plus timide au début ?" },
+      { id: 6, theme: 'nostalgie', text: "Qui a eu le coup de cœur en premier ?" },
+      { id: 7, theme: 'nostalgie', text: "Qui se rappelle des petits détails oubliés ?" },
+      { id: 8, theme: 'nostalgie', text: "Qui a le plus ri lors de nos débuts ?" },
+      { id: 9, theme: 'nostalgie', text: "Qui a mis le plus de temps à montrer ses sentiments ?" },
+      { id: 10, theme: 'nostalgie', text: "Qui repense le plus à nos premiers fous rires ?" },
+      { id: 11, theme: 'nostalgie', text: "Qui a gardé le plus de photos de nous ?" },
+      { id: 12, theme: 'nostalgie', text: "Qui a le plus appris grâce à l'autre ?" },
+      { id: 13, theme: 'nostalgie', text: "Qui a fait le premier vrai pas ?" },
+      { id: 14, theme: 'nostalgie', text: "Qui a le plus de mal à tourner la page sur un moment ?" },
+      { id: 15, theme: 'nostalgie', text: "Qui se souvient de ce qu'on portait la première fois ?" },
+      { id: 16, theme: 'nostalgie', text: "Qui avait le plus peur de se tromper au début ?" },
+      { id: 17, theme: 'nostalgie', text: "Qui a le plus mûri dans cette histoire ?" },
+      { id: 18, theme: 'nostalgie', text: "Qui ressort toujours les mêmes blagues d'avant ?" },
+      { id: 19, theme: 'nostalgie', text: "Qui a été le plus surpris par l'autre ?" },
+      { id: 20, theme: 'nostalgie', text: "Qui a gardé la meilleure impression de nos débuts ?" },
+      { id: 21, theme: 'nostalgie', text: "Qui s'ennuie le moins quand on parle du passé ?" },
+      { id: 22, theme: 'nostalgie', text: "Qui a eu le plus de mal à dire « je t'aime » ?" },
+      { id: 23, theme: 'nostalgie', text: "Qui a le plus changé d'avis sur l'autre ?" },
+      { id: 24, theme: 'nostalgie', text: "Qui revoit souvent le film de notre rencontre ?" },
+      { id: 25, theme: 'nostalgie', text: "Qui a le plus de regrets sur des petits mots ?" },
+      { id: 26, theme: 'nostalgie', text: "Qui a été le plus patient au commencement ?" },
+      { id: 27, theme: 'nostalgie', text: "Qui a le plus de gratitude pour ce qu'on a vécu ?" },
+      { id: 28, theme: 'nostalgie', text: "Qui fait le plus souvent référence à nos débuts ?" },
+      { id: 29, theme: 'nostalgie', text: "Qui a le plus de mal à oublier un compliment ?" },
+      { id: 30, theme: 'nostalgie', text: "Qui dirait que notre histoire a passé trop vite ?" },
+
+      // Cœur (30)
+      { id: 31, theme: 'coeur', text: "Qui aime le plus fort en silence ?" },
+      { id: 32, theme: 'coeur', text: "Qui a le plus besoin d'être rassuré ?" },
+      { id: 33, theme: 'coeur', text: "Qui donne le plus d'attention sans demander ?" },
+      { id: 34, theme: 'coeur', text: "Qui protège le plus l'autre ?" },
+      { id: 35, theme: 'coeur', text: "Qui a le cœur le plus sensible ?" },
+      { id: 36, theme: 'coeur', text: "Qui pardonne le plus facilement ?" },
+      { id: 37, theme: 'coeur', text: "Qui montre son amour par des actes ?" },
+      { id: 38, theme: 'coeur', text: "Qui montre son amour par des mots ?" },
+      { id: 39, theme: 'coeur', text: "Qui a le plus peur de perdre l'autre ?" },
+      { id: 40, theme: 'coeur', text: "Qui fait le plus de sacrifices discrets ?" },
+      { id: 41, theme: 'coeur', text: "Qui écoute vraiment quand ça ne va pas ?" },
+      { id: 42, theme: 'coeur', text: "Qui devine l'humeur de l'autre en deux secondes ?" },
+      { id: 43, theme: 'coeur', text: "Qui a le plus de tendresse à revendre ?" },
+      { id: 44, theme: 'coeur', text: "Qui veut toujours régler les choses en douceur ?" },
+      { id: 45, theme: 'coeur', text: "Qui s'attache le plus profondément ?" },
+      { id: 46, theme: 'coeur', text: "Qui est le plus fidèle à ses promesses ?" },
+      { id: 47, theme: 'coeur', text: "Qui a le plus besoin d'un câlin pour se calmer ?" },
+      { id: 48, theme: 'coeur', text: "Qui pense à l'autre avant de dormir ?" },
+      { id: 49, theme: 'coeur', text: "Qui a le plus de mal à cacher ses émotions ?" },
+      { id: 50, theme: 'coeur', text: "Qui rend l'autre plus fort au quotidien ?" },
+      { id: 51, theme: 'coeur', text: "Qui a le plus de place pour l'autre dans sa tête ?" },
+      { id: 52, theme: 'coeur', text: "Qui fait le plus attention aux petits bobos ?" },
+      { id: 53, theme: 'coeur', text: "Qui a le plus de mal à dire non à l'autre ?" },
+      { id: 54, theme: 'coeur', text: "Qui se soucie le plus de l'avenir de l'autre ?" },
+      { id: 55, theme: 'coeur', text: "Qui a le regard le plus honnête ?" },
+      { id: 56, theme: 'coeur', text: "Qui reste le plus solide dans les tempêtes ?" },
+      { id: 57, theme: 'coeur', text: "Qui a le plus besoin de preuves concrètes ?" },
+      { id: 58, theme: 'coeur', text: "Qui aime le plus sans compter ?" },
+      { id: 59, theme: 'coeur', text: "Qui apaise l'autre juste en étant là ?" },
+      { id: 60, theme: 'coeur', text: "Qui imagine le plus de beaux moments avec l'autre ?" },
+
+      // Caractère (30)
+      { id: 61, theme: 'caractere', text: "Qui a le plus d'orgueil ?" },
+      { id: 62, theme: 'caractere', text: "Qui est le plus têtu ?" },
+      { id: 63, theme: 'caractere', text: "Qui boude le plus longtemps ?" },
+      { id: 64, theme: 'caractere', text: "Qui fait le premier pas après une dispute ?" },
+      { id: 65, theme: 'caractere', text: "Qui est le plus impatient ?" },
+      { id: 66, theme: 'caractere', text: "Qui garde tout pour soi au lieu de parler ?" },
+      { id: 67, theme: 'caractere', text: "Qui dit les choses trop directement ?" },
+      { id: 68, theme: 'caractere', text: "Qui a le plus besoin d'avoir raison ?" },
+      { id: 69, theme: 'caractere', text: "Qui stresse le plus facilement ?" },
+      { id: 70, theme: 'caractere', text: "Qui a le plus d'autodérision ?" },
+      { id: 71, theme: 'caractere', text: "Qui s'énerve vite mais redescend vite ?" },
+      { id: 72, theme: 'caractere', text: "Qui est le plus jaloux sans l'avouer ?" },
+      { id: 73, theme: 'caractere', text: "Qui demande le plus souvent pardon ?" },
+      { id: 74, theme: 'caractere', text: "Qui réfléchit trop avant de répondre ?" },
+      { id: 75, theme: 'caractere', text: "Qui agit sur l'impulsion ?" },
+      { id: 76, theme: 'caractere', text: "Qui est le plus discipliné ?" },
+      { id: 77, theme: 'caractere', text: "Qui remet tout au lendemain ?" },
+      { id: 78, theme: 'caractere', text: "Qui a le plus besoin de son espace ?" },
+      { id: 79, theme: 'caractere', text: "Qui remarque tout ce qui cloche ?" },
+      { id: 80, theme: 'caractere', text: "Qui garde rancune le plus longtemps ?" },
+      { id: 81, theme: 'caractere', text: "Qui se remet le plus vite en question ?" },
+      { id: 82, theme: 'caractere', text: "Qui a le plus d'humour quand ça chauffe ?" },
+      { id: 83, theme: 'caractere', text: "Qui se met le plus la pression ?" },
+      { id: 84, theme: 'caractere', text: "Qui est le plus imprévisible ?" },
+      { id: 85, theme: 'caractere', text: "Qui a le plus de mal à lâcher prise ?" },
+      { id: 86, theme: 'caractere', text: "Qui est le plus franc sur ses défauts ?" },
+      { id: 87, theme: 'caractere', text: "Qui fait le plus semblant que tout va bien ?" },
+      { id: 88, theme: 'caractere', text: "Qui a le plus de courage face à la vérité ?" },
+      { id: 89, theme: 'caractere', text: "Qui se fatigue le plus vite des disputes ?" },
+      { id: 90, theme: 'caractere', text: "Qui a le dernier mot (ou essaie) ?" },
+
+      // Distance (30)
+      { id: 91, theme: 'distance', text: "Qui ressent le plus le manque ?" },
+      { id: 92, theme: 'distance', text: "Qui envoie le plus de messages dans la journée ?" },
+      { id: 93, theme: 'distance', text: "Qui attend le plus l'appel du soir ?" },
+      { id: 94, theme: 'distance', text: "Qui vérifie le téléphone en premier au réveil ?" },
+      { id: 95, theme: 'distance', text: "Qui a le plus peur de la routine à distance ?" },
+      { id: 96, theme: 'distance', text: "Qui compte le plus les jours avant de se revoir ?" },
+      { id: 97, theme: 'distance', text: "Qui s'inquiète le plus quand l'autre est silencieux ?" },
+      { id: 98, theme: 'distance', text: "Qui fait le plus d'efforts pour rester connecté ?" },
+      { id: 99, theme: 'distance', text: "Qui a le plus de mal avec les réseaux ?" },
+      { id: 100, theme: 'distance', text: "Qui s'imagine déjà nos retrouvailles ?" },
+      { id: 101, theme: 'distance', text: "Qui trouve les soirées plus longues ?" },
+      { id: 102, theme: 'distance', text: "Qui a le plus besoin d'un vocal ?" },
+      { id: 103, theme: 'distance', text: "Qui gère le mieux les malentendus par écrit ?" },
+      { id: 104, theme: 'distance', text: "Qui a le plus envie de fermer la distance ?" },
+      { id: 105, theme: 'distance', text: "Qui s'endort en pensant à l'autre ?" },
+      { id: 106, theme: 'distance', text: "Qui a le plus de mal à dire au revoir ?" },
+      { id: 107, theme: 'distance', text: "Qui garde le moral quand le réseau coupe ?" },
+      { id: 108, theme: 'distance', text: "Qui fait le plus de plans pour plus tard ?" },
+      { id: 109, theme: 'distance', text: "Qui se sent le plus seul quand l'autre dort ?" },
+      { id: 110, theme: 'distance', text: "Qui trouve les mots justes malgré la distance ?" },
+      { id: 111, theme: 'distance', text: "Qui a le plus de patience face à l'attente ?" },
+      { id: 112, theme: 'distance', text: "Qui a le plus besoin d'une photo du moment ?" },
+      { id: 113, theme: 'distance', text: "Qui se demande le plus ce que l'autre fait ?" },
+      { id: 114, theme: 'distance', text: "Qui garde la confiance intacte malgré tout ?" },
+      { id: 115, theme: 'distance', text: "Qui a le plus envie d'une surprise ?" },
+      { id: 116, theme: 'distance', text: "Qui réagit le plus vite à un message ?" },
+      { id: 117, theme: 'distance', text: "Qui a le plus de mal à expliquer ce qu'il ressent ?" },
+      { id: 118, theme: 'distance', text: "Qui pense que la distance nous a rendus plus vrais ?" },
+      { id: 119, theme: 'distance', text: "Qui a le plus hâte du prochain vrai regard ?" },
+      { id: 120, theme: 'distance', text: "Qui dirait que ça vaut vraiment la peine ?" },
+
+      // Nos projets (30)
+      { id: 121, theme: 'avenir', text: "Qui rêve le plus grand pour nous ?" },
+      { id: 122, theme: 'avenir', text: "Qui fera le premier gros projet en commun ?" },
+      { id: 123, theme: 'avenir', text: "Qui choisira notre destination de rêve ?" },
+      { id: 124, theme: 'avenir', text: "Qui veut le plus voyager avec l'autre ?" },
+      { id: 125, theme: 'avenir', text: "Qui parlera le plus souvent de nos projets ?" },
+      { id: 126, theme: 'avenir', text: "Qui prendra le plus de risques pour réussir ?" },
+      { id: 127, theme: 'avenir', text: "Qui sera le plus patient pendant les examens difficiles ?" },
+      { id: 128, theme: 'avenir', text: "Qui imagine déjà nos prochaines sorties ?" },
+      { id: 129, theme: 'avenir', text: "Qui voudra changer le moins de choses plus tard ?" },
+      { id: 130, theme: 'avenir', text: "Qui fera le plus de plans précis ?" },
+      { id: 131, theme: 'avenir', text: "Qui sera le plus courageux face à l'inconnu ?" },
+      { id: 132, theme: 'avenir', text: "Qui osera proposer une aventure folle ?" },
+      { id: 133, theme: 'avenir', text: "Qui continuera d'apprendre le plus longtemps ?" },
+      { id: 134, theme: 'avenir', text: "Qui veut construire une vie avec plus de liberté ?" },
+      { id: 135, theme: 'avenir', text: "Qui a les projets les plus réalistes ?" },
+      { id: 136, theme: 'avenir', text: "Qui sera le plus enthousiaste pour les changements ?" },
+      { id: 137, theme: 'avenir', text: "Qui fera le premier pas vers un nouveau départ ?" },
+      { id: 138, theme: 'avenir', text: "Qui gardera le plus souvent les nouveaux objectifs en tête ?" },
+      { id: 139, theme: 'avenir', text: "Qui voudrait créer quelque chose ensemble ?" },
+      { id: 140, theme: 'avenir', text: "Qui sera le plus attentionné quand nous aurons grandi ?" },
+      { id: 141, theme: 'avenir', text: "Qui a le plus envie de réussir à deux ?" },
+      { id: 142, theme: 'avenir', text: "Qui prendra le plus de photos de notre futur ?" },
+      { id: 143, theme: 'avenir', text: "Qui sera le plus difficile à convaincre pour une sortie ?" },
+      { id: 144, theme: 'avenir', text: "Qui dira « on y arrivera » le plus souvent ?" },
+      { id: 145, theme: 'avenir', text: "Qui imaginera le plus vite notre prochain anniversaire ?" },
+      { id: 146, theme: 'avenir', text: "Qui défendra le plus nos rêves communs ?" },
+      { id: 147, theme: 'avenir', text: "Qui sait mieux économiser pour une sortie ?" },
+      { id: 148, theme: 'avenir', text: "Qui a le plus envie d'une vie pleine de surprises ?" },
+      { id: 149, theme: 'avenir', text: "Qui organisera le mieux nos objectifs ?" },
+      { id: 150, theme: 'avenir', text: "Qui fera que l'avenir ressemble à un joli film ?" },
+
+      // Humour & Fun (30)
+      { id: 151, theme: 'humour', text: "Qui ferait le meilleur personnage dans une comédie ?" },
+      { id: 152, theme: 'humour', text: "Qui raconte les histoires avec le plus d'exagération ?" },
+      { id: 153, theme: 'humour', text: "Qui a les blagues les plus improbables ?" },
+      { id: 154, theme: 'humour', text: "Qui imite le mieux l'autre ?" },
+      { id: 155, theme: 'humour', text: "Qui ferait le plus rire lors d'une fête ?" },
+      { id: 156, theme: 'humour', text: "Qui a le plus de mal à garder son sérieux ?" },
+      { id: 157, theme: 'humour', text: "Qui créerait le pire meme sur l'autre ?" },
+      { id: 158, theme: 'humour', text: "Qui ferait la meilleure vidéo TikTok à deux ?" },
+      { id: 159, theme: 'humour', text: "Qui danse comme personne ne regarde ?" },
+      { id: 160, theme: 'humour', text: "Qui invente les surnoms les plus drôles ?" },
+      { id: 161, theme: 'humour', text: "Qui prendrait le rôle du comique dans un road-trip ?" },
+      { id: 162, theme: 'humour', text: "Qui rit le plus fort pour une petite blague ?" },
+      { id: 163, theme: 'humour', text: "Qui devient le plus dramatique pour rien ?" },
+      { id: 164, theme: 'humour', text: "Qui ferait semblant d'avoir oublié un anniversaire ?" },
+      { id: 165, theme: 'humour', text: "Qui a les réactions les plus cinématographiques ?" },
+      { id: 166, theme: 'humour', text: "Qui ferait le meilleur duo de danseurs ?" },
+      { id: 167, theme: 'humour', text: "Qui lance le plus de défis absurdes ?" },
+      { id: 168, theme: 'humour', text: "Qui chante le plus faux avec fierté ?" },
+      { id: 169, theme: 'humour', text: "Qui ferait le pire chef cuisinier mais le plus drôle ?" },
+      { id: 170, theme: 'humour', text: "Qui garde le plus longtemps une blague secrète ?" },
+      { id: 171, theme: 'humour', text: "Qui envoie les GIF les plus aléatoires ?" },
+      { id: 172, theme: 'humour', text: "Qui ferait le meilleur personnage de cartoon ?" },
+      { id: 173, theme: 'humour', text: "Qui transforme le plus vite une situation gênante en rire ?" },
+      { id: 174, theme: 'humour', text: "Qui fait les meilleurs bruitages ?" },
+      { id: 175, theme: 'humour', text: "Qui perdrait le plus vite à un jeu ridicule ?" },
+      { id: 176, theme: 'humour', text: "Qui prendrait le plus de selfies flous ?" },
+      { id: 177, theme: 'humour', text: "Qui inventerait la pire excuse ?" },
+      { id: 178, theme: 'humour', text: "Qui a le plus de chances de gagner à cache-cache ?" },
+      { id: 179, theme: 'humour', text: "Qui ferait le meilleur commentaire pendant un film ?" },
+      { id: 180, theme: 'humour', text: "Qui est le plus difficile à prendre au sérieux ?" },
+
+      // Petites habitudes (30)
+      { id: 181, theme: 'couple', text: "Qui prend le plus de place sur le canapé ?" },
+      { id: 182, theme: 'couple', text: "Qui choisit le film le plus souvent ?" },
+      { id: 183, theme: 'couple', text: "Qui veut parler juste après le réveil ?" },
+      { id: 184, theme: 'couple', text: "Qui mange le plus vite ?" },
+      { id: 185, theme: 'couple', text: "Qui prend toujours la meilleure place ?" },
+      { id: 186, theme: 'couple', text: "Qui est le plus du matin ?" },
+      { id: 187, theme: 'couple', text: "Qui oublie le plus souvent ses affaires de classe ?" },
+      { id: 188, theme: 'couple', text: "Qui fait le plus de bruit en mangeant ?" },
+      { id: 189, theme: 'couple', text: "Qui choisirait le goûter ou la sortie ?" },
+      { id: 190, theme: 'couple', text: "Qui laisse traîner ses affaires ?" },
+      { id: 191, theme: 'couple', text: "Qui est le plus râleur quand il a faim ?" },
+      { id: 192, theme: 'couple', text: "Qui a le plus de difficulté à se décider ?" },
+      { id: 193, theme: 'couple', text: "Qui passe le plus de temps à choisir ses vêtements ?" },
+      { id: 194, theme: 'couple', text: "Qui propose le plus souvent une recette ou un snack ?" },
+      { id: 195, theme: 'couple', text: "Qui voudrait partir en vacances immédiatement ?" },
+      { id: 196, theme: 'couple', text: "Qui est le plus fragile sans dormir ?" },
+      { id: 197, theme: 'couple', text: "Qui range le plus vite ses affaires ?" },
+      { id: 198, theme: 'couple', text: "Qui aime le plus rester bien au chaud sur le canapé ?" },
+      { id: 199, theme: 'couple', text: "Qui change de chaîne le plus vite ?" },
+      { id: 200, theme: 'couple', text: "Qui est le plus ponctuel à table ?" },
+      { id: 201, theme: 'couple', text: "Qui a besoin de plus de temps pour se préparer ?" },
+      { id: 202, theme: 'couple', text: "Qui accepte le plus facilement une sortie ?" },
+      { id: 203, theme: 'couple', text: "Qui fait les meilleurs petits-déjeuners ?" },
+      { id: 204, theme: 'couple', text: "Qui oublie le plus vite où sont ses affaires ?" },
+      { id: 205, theme: 'couple', text: "Qui se rendort le plus facilement le matin ?" },
+      { id: 206, theme: 'couple', text: "Qui veut toujours regarder « juste un épisode » ?" },
+      { id: 207, theme: 'couple', text: "Qui fait le plus de bruit en se levant ?" },
+      { id: 208, theme: 'couple', text: "Qui garde le plus facilement le calme à la maison ?" },
+      { id: 209, theme: 'couple', text: "Qui propose le plus souvent une soirée tranquille ?" },
+      { id: 210, theme: 'couple', text: "Qui rend la vie de tous les jours la plus douce ?" }
+    ];
+
+    const selectedQuestionIds = new Set([
+      1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12, 13, 14, 16, 17, 19, 22, 26,
+      31, 32, 33, 34, 35, 36, 37, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 57, 58, 59, 60,
+      62, 63, 64, 65, 66, 67, 68, 69, 71, 72, 73, 75, 77, 78, 79, 80, 83, 87, 90,
+      91, 92, 94, 96, 97, 100, 101, 103, 108, 109, 111, 112, 113, 116, 117, 118, 120,
+      123, 126, 128, 135, 140, 143, 147, 148, 150,
+      154, 158, 159, 160, 163, 177,
+      181, 182, 186, 188, 191, 197, 198, 199, 201, 210
+    ]);
+
+    const selectedQuestionText = {
+      3: "Qui a changé le plus depuis qu'on se connaît (physiquement) ?",
+      14: "Qui a le plus de mal à tourner la page sur un problème ?",
+      16: "Qui avait le plus peur d'avouer au début ?",
+      31: "Qui aime le plus fort ?",
+      43: "Qui a le plus de tendresse ?",
+      44: "Qui veut toujours régler les choses immédiatement ?",
+      68: "Qui a toujours raison même quand c'est faux ?",
+      71: "Qui s'énerve vite ?",
+      103: "Qui gère le mieux les malentendus ?",
+      126: "Qui prendra le plus de risques pour réussir ?",
+      128: "Qui imagine déjà notre vie ensemble ?",
+      147: "Qui sait mieux économiser ?",
+      159: "Qui danse le mieux ?",
+      181: "Qui prendrait le plus de place sur le canapé ?",
+      182: "Qui choisirait le film le plus souvent ?"
+    };
+
+    const selectedQuestions = QUESTIONS
+      .filter(question => selectedQuestionIds.has(question.id))
+      .map((question, index) => ({
+        ...question,
+        id: index + 1,
+        text: selectedQuestionText[question.id] || question.text
+      }));
+
+    const additionalSelectedQuestions = [
+      { theme: 'nostalgie', text: "Qui a changé le plus depuis qu'on se connaît (comportement) ?" },
+      { theme: 'nostalgie', text: "Qui a le plus de photos de l'autre ?" },
+      { theme: 'nostalgie', text: "Qui est presque obsédé par l'autre ?" },
+      { theme: 'caractere', text: "Qui oublie souvent ?" },
+      { theme: 'caractere', text: "Qui est le plus autoritaire ?" },
+      { theme: 'caractere', text: "Qui s'énerve peu mais mal ?" },
+      { theme: 'distance', text: "Qui connaît le plus le point faible de l'autre ?" },
+      { theme: 'distance', text: "Qui adore les cadeaux ?" },
+      { theme: 'humour', text: "Qui a le rire le plus provocateur ?" }
+    ].map((question, index) => ({
+      ...question,
+      id: selectedQuestions.length + index + 1
+    }));
+
+    QUESTIONS.splice(
+      0,
+      QUESTIONS.length,
+      ...selectedQuestions,
+      ...additionalSelectedQuestions
+    );
+
+    const THEME_LABELS = {
+      nostalgie: 'Nostalgie',
+      coeur: 'Cœur',
+      caractere: 'Caractère',
+      distance: 'Distance',
+      avenir: 'Nos projets',
+      humour: 'Humour & Fun',
+      couple: 'Petites habitudes'
+    };
+
+    const USED_KEY = 'qdn2_used_ids_v4';
+
+    const state = {
+      player: 'player1',
+      room: 'JH-2026',
+      activeScreen: null,
+      isHost: true,
+      inviteNames: null,
+      questionCount: 10,
+      theme: 'all',
+      questions: [],
+      qIndex: 0,
+      score: 0,
+      timerId: null,
+      timeLeft: 15,
+      syncTimerId: null,
+      channel: null,
+      soloMode: false,
+      countdownRunning: false
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    let audioEnabled = true;
+    let audioContext = null;
+
+    function initAudio() {
+      if (!audioContext) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) audioContext = new AudioContext();
+      }
+      if (audioContext?.state === 'suspended') audioContext.resume();
+    }
+
+    function playTone(frequency, duration = 0.12, delay = 0, type = 'sine', volume = 0.06) {
+      if (!audioEnabled) return;
+      initAudio();
+      if (!audioContext) return;
+
+      const oscillator = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+      const start = audioContext.currentTime + delay;
+      oscillator.type = type;
+      oscillator.frequency.setValueAtTime(frequency, start);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(volume, start + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+      oscillator.connect(gain);
+      gain.connect(audioContext.destination);
+      oscillator.start(start);
+      oscillator.stop(start + duration + 0.02);
+    }
+
+    function playChoiceSound() {
+      playTone(440, 0.08, 0, 'triangle', 0.045);
+      playTone(660, 0.10, 0.07, 'sine', 0.035);
+    }
+
+    function playCountdownSound() {
+      playTone(320, 0.12, 0, 'square', 0.035);
+    }
+
+    function playMatchSound() {
+      playTone(523, 0.14, 0, 'triangle', 0.055);
+      playTone(659, 0.16, 0.12, 'triangle', 0.055);
+      playTone(784, 0.22, 0.24, 'triangle', 0.06);
+    }
+
+    function playMissSound() {
+      playTone(260, 0.12, 0, 'sine', 0.04);
+      playTone(220, 0.18, 0.12, 'sine', 0.035);
+    }
+
+    function burstSparkles(count = 10) {
+      const glyphs = ['✦', '✧', '◆'];
+      for (let i = 0; i < count; i++) {
+        const el = document.createElement('div');
+        el.className = 'sparkle';
+        el.textContent = glyphs[i % glyphs.length];
+        el.style.left = `${10 + Math.random() * 80}%`;
+        el.style.top = `${15 + Math.random() * 60}%`;
+        el.style.fontSize = `${12 + Math.random() * 18}px`;
+        el.style.animationDelay = `${Math.random() * 0.25}s`;
+        document.body.appendChild(el);
+        setTimeout(() => el.remove(), 1200);
+      }
+    }
+
+    function initAmbientHearts() {
+      const container = $('ambient-hearts');
+      const glyphs = ['♥', '♡'];
+      for (let i = 0; i < 8; i++) {
+        const el = document.createElement('div');
+        el.className = 'bg-heart text-bordeaux/20';
+        el.textContent = glyphs[i % glyphs.length];
+        el.style.left = `${(i * 13 + 5) % 95}%`;
+        el.style.fontSize = `${14 + (i % 3) * 6}px`;
+        el.style.animationDuration = `${11 + (i % 4) * 3}s`;
+        el.style.animationDelay = `${i * 1.4}s`;
+        container.appendChild(el);
+      }
+    }
+
+    function burstHearts(count = 14) {
+      const layer = $('burst-layer');
+      const emojis = ['♥', '❤', '✨', '💕'];
+      for (let i = 0; i < count; i++) {
+        const el = document.createElement('div');
+        el.className = 'falling-heart text-bordeaux font-bold';
+        el.textContent = emojis[i % emojis.length];
+        el.style.left = `${Math.random() * 92 + 4}%`;
+        el.style.fontSize = `${16 + Math.random() * 14}px`;
+        el.style.animationDelay = `${Math.random() * 0.25}s`;
+        layer.appendChild(el);
+        setTimeout(() => el.remove(), 2200);
+      }
+    }
+
+    function storageKey(room) {
+      return `qdn2_room_${room.toUpperCase()}`;
+    }
+
+    function defaultRoomData(room) {
+      return {
+        room,
+        questionCount: 10,
+        theme: 'all',
+        phase: 'lobby', // lobby | countdown | playing | ended
+        questionIds: [],
+        qIndex: 0,
+        score: 0,
+        countdownStart: null,
+        playerNames: {
+          player1: 'Joueur 1',
+          player2: 'Joueur 2'
+        },
+        players: {
+          player1: { online: false, ready: false, answer: null, seenAt: 0 },
+          player2: { online: false, ready: false, answer: null, seenAt: 0 }
+        },
+        messages: []
+      };
+    }
+
+    function loadRoom(room) {
+      try {
+        const raw = localStorage.getItem(storageKey(room));
+        if (!raw) return defaultRoomData(room);
+        const stored = JSON.parse(raw);
+        const defaults = defaultRoomData(room);
+        const hasNamedPlayers = !!(stored.players?.player1 && stored.players?.player2);
+
+        if (!hasNamedPlayers) {
+          return {
+            ...defaults,
+            ...stored,
+            phase: 'lobby',
+            questionIds: [],
+            qIndex: 0,
+            score: 0,
+            playerNames: {
+              player1: 'Jenovic',
+              player2: 'Honnête'
+            },
+            players: defaults.players
+          };
+        }
+
+        return {
+          ...defaults,
+          ...stored,
+          playerNames: { ...defaults.playerNames, ...stored.playerNames },
+          players: {
+            player1: { ...defaults.players.player1, ...stored.players.player1 },
+            player2: { ...defaults.players.player2, ...stored.players.player2 }
+          }
+        };
+      } catch {
+        return defaultRoomData(room);
+      }
+    }
+
+    function saveRoom(data) {
+      localStorage.setItem(storageKey(data.room), JSON.stringify(data));
+      if (state.channel) {
+        state.channel.postMessage({ type: 'sync', room: data.room, data });
+      }
+    }
+
+    function pickQuestions(count, theme) {
+      const pool = theme === 'all' ? QUESTIONS : QUESTIONS.filter(q => q.theme === theme);
+      let used = [];
+      try {
+        used = JSON.parse(localStorage.getItem(USED_KEY) || '[]');
+      } catch { used = []; }
+
+      let available = pool.filter(q => !used.includes(q.id));
+      if (available.length < count) {
+        used = used.filter(id => !pool.some(q => q.id === id));
+        available = [...pool];
+      }
+
+      const shuffled = [...available].sort(() => Math.random() - 0.5);
+      const selected = shuffled.slice(0, Math.min(count, shuffled.length));
+
+      const nextUsed = Array.from(new Set([...used, ...selected.map(q => q.id)]));
+      localStorage.setItem(USED_KEY, JSON.stringify(nextUsed));
+      return selected;
+    }
+
+    function showScreen(name) {
+      const changed = state.activeScreen !== name;
+      ['home', 'lobby', 'countdown', 'game', 'end'].forEach(s => {
+        $(`screen-${s}`).classList.toggle('hidden', s !== name);
+      });
+      $('chat-panel').classList.toggle('hidden', name === 'home');
+      const screen = $(`screen-${name}`);
+      if (screen && changed) {
+        screen.classList.remove('screen-enter');
+        void screen.offsetWidth;
+        screen.classList.add('screen-enter');
+      }
+      state.activeScreen = name;
+    }
+
+    function buildInviteLink() {
+      const data = loadRoom(state.room);
+      const url = new URL(window.location.href);
+      url.searchParams.set('room', state.room);
+      url.searchParams.set('player', 'player2');
+      url.searchParams.set('name1', data.playerNames.player1);
+      url.searchParams.set('name2', data.playerNames.player2);
+      return url.toString();
+    }
+
+    function updateInviteLinks() {
+      const link = buildInviteLink();
+      const data = loadRoom(state.room);
+      const text = encodeURIComponent(`Coucou ${data.playerNames.player2} ! ${data.playerNames.player1} t’invite à jouer à « Qui de nous deux ? » : ${link}`);
+      $('btn-whatsapp').href = `https://wa.me/?text=${text}`;
+      $('btn-copy-link').dataset.link = link;
+    }
+
+    function heartbeat() {
+      const data = loadRoom(state.room);
+      const me = data.players[state.player];
+      if (!me) return;
+      me.online = true;
+      me.seenAt = Date.now();
+      saveRoom(data);
+    }
+
+    function enterRoom(asHost) {
+      let playerNames = null;
+      if (asHost) {
+        playerNames = {
+          player1: $('player1-name').value.trim(),
+          player2: $('player2-name').value.trim()
+        };
+        if (!playerNames.player1 || !playerNames.player2) {
+          alert('Saisis ton prénom et celui de ton/ta partenaire pour créer le salon.');
+          (playerNames.player1 ? $('player2-name') : $('player1-name')).focus();
+          return;
+        }
+        state.player = 'player1';
+        state.inviteNames = null;
+      } else {
+        state.player = 'player2';
+      }
+
+      const code = ($('room-input').value || 'JH-2026').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+      state.room = code || 'JH-2026';
+      state.isHost = asHost;
+      state.soloMode = false;
+      state.countdownRunning = false;
+
+      if (state.channel) state.channel.close();
+      state.channel = new BroadcastChannel(`qdn2_${state.room}`);
+      state.channel.onmessage = () => renderFromStorage();
+
+      let data = loadRoom(state.room);
+      if (asHost) {
+        data.playerNames = playerNames;
+        data.questionCount = parseInt($('question-count').value, 10) || 10;
+        data.theme = $('theme-select').value || 'all';
+        data.phase = 'lobby';
+        data.countdownStart = null;
+        data.questionIds = [];
+        data.qIndex = 0;
+        data.score = 0;
+        data.players.player1.ready = false;
+        data.players.player2.ready = false;
+        data.players.player1.answer = null;
+        data.players.player2.answer = null;
+      } else if (state.inviteNames) {
+        data.playerNames = state.inviteNames;
+      }
+      $('player1-name').value = data.playerNames.player1;
+      $('player2-name').value = data.playerNames.player2;
+      data.players[state.player].online = true;
+      data.players[state.player].seenAt = Date.now();
+      saveRoom(data);
+
+      $('lobby-room-code').textContent = state.room;
+      updateInviteLinks();
+      showScreen('lobby');
+      renderFromStorage();
+
+      clearInterval(state.syncTimerId);
+      state.syncTimerId = setInterval(() => {
+        heartbeat();
+        renderFromStorage();
+      }, 1000);
+    }
+
+    function startCountdownSequence(solo = false) {
+      if (state.countdownRunning) return;
+      state.countdownRunning = true;
+      state.soloMode = solo;
+
+      const data = loadRoom(state.room);
+      if (!data.questionIds || data.questionIds.length === 0) {
+        const picked = pickQuestions(data.questionCount || 10, data.theme || 'all');
+        data.questionIds = picked.map(q => q.id);
+        data.qIndex = 0;
+        data.score = 0;
+      }
+      data.phase = 'countdown';
+      data.countdownStart = Date.now();
+      saveRoom(data);
+
+      showScreen('countdown');
+      let count = 3;
+      $('countdown-num').textContent = String(count);
+      playCountdownSound();
+
+      const iv = setInterval(() => {
+        count -= 1;
+        if (count > 0) {
+          $('countdown-num').textContent = String(count);
+          $('countdown-num').classList.remove('countdown-number');
+          void $('countdown-num').offsetWidth;
+          $('countdown-num').classList.add('countdown-number');
+          playCountdownSound();
+        } else {
+          clearInterval(iv);
+          playTone(784, 0.28, 0, 'triangle', 0.07);
+          const live = loadRoom(state.room);
+          live.phase = 'playing';
+          live.players.player1.answer = null;
+          live.players.player2.answer = null;
+          saveRoom(live);
+          state.countdownRunning = false;
+          renderFromStorage();
+        }
+      }, 850);
+    }
+
+    function stopTimer() {
+      clearInterval(state.timerId);
+      state.timerId = null;
+      $('q-timer')?.classList.remove('timer-warning');
+    }
+
+    function startQuestionTimer(qIndex) {
+      stopTimer();
+      state.timeLeft = 15;
+      $('q-timer').textContent = '15s';
+      $('timer-bar').style.width = '100%';
+
+      state.timerId = setInterval(() => {
+        state.timeLeft -= 1;
+        const pct = Math.max(0, (state.timeLeft / 15) * 100);
+        $('q-timer').textContent = `${Math.max(0, state.timeLeft)}s`;
+        $('timer-bar').style.width = `${pct}%`;
+        $('q-timer').classList.toggle('timer-warning', state.timeLeft <= 5 && state.timeLeft > 0);
+
+        if (state.timeLeft <= 0) {
+          stopTimer();
+          const data = loadRoom(state.room);
+          if (data.phase !== 'playing' || data.qIndex !== qIndex) return;
+          if (!data.players[state.player].answer) {
+            data.players[state.player].answer = 'Temps écoulé';
+            saveRoom(data);
+          }
+          renderFromStorage();
+        }
+      }, 1000);
+    }
+
+    function renderChat(messages) {
+      const box = $('chat-messages');
+      box.innerHTML = '';
+      (messages || []).slice(-30).forEach(m => {
+        const mine = m.author === state.player;
+        const row = document.createElement('div');
+        row.className = `flex ${mine ? 'justify-end' : 'justify-start'} min-w-0`;
+        const bubble = document.createElement('div');
+        bubble.className = `max-w-[82%] px-3 py-1.5 rounded-2xl text-sm break-words ${
+          mine ? 'bg-bordeaux text-white' : 'bg-creme border border-roseDoux text-encre'
+        }`;
+        bubble.textContent = m.text;
+        row.appendChild(bubble);
+        box.appendChild(row);
+      });
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function renderFromStorage() {
+      const data = loadRoom(state.room);
+      renderChat(data.messages);
+
+      const now = Date.now();
+      const player1Name = data.playerNames.player1;
+      const player2Name = data.playerNames.player2;
+      const player1 = data.players.player1;
+      const player2 = data.players.player2;
+      const player1Online = player1.online && (now - player1.seenAt < 6000);
+      const player2Online = player2.online && (now - player2.seenAt < 6000);
+
+      $('lobby-player1-name').textContent = player1Name;
+      $('lobby-player2-name').textContent = player2Name;
+      $('badge-player1').textContent = player1Name.trim().charAt(0).toUpperCase() || '1';
+      $('badge-player2').textContent = player2Name.trim().charAt(0).toUpperCase() || '2';
+      $('status-player1').textContent = player1.ready ? 'Prêt ♥' : (player1Online ? 'En ligne' : 'Hors ligne');
+      $('status-player2').textContent = player2.ready ? 'Prêt ♥' : (player2Online ? 'En ligne' : 'Hors ligne');
+      $('badge-player1').className = `w-11 h-11 rounded-full font-bold flex items-center justify-center text-sm ${
+        player1.ready ? 'bg-bordeaux text-white' : 'bg-roseDoux text-bordeaux'
+      }`;
+      $('badge-player2').className = `w-11 h-11 rounded-full font-bold flex items-center justify-center text-sm ${
+        player2.ready ? 'bg-bordeaux text-white' : 'bg-roseDoux text-bordeaux'
+      }`;
+      $('player1-name').value = player1Name;
+      $('player2-name').value = player2Name;
+      document.querySelector('[data-choice="player1"]').textContent = player1Name;
+      document.querySelector('[data-choice="player2"]').textContent = player2Name;
+
+      const myReady = !!data.players[state.player].ready;
+      $('btn-ready').textContent = myReady ? 'Prêt ✓ (en attente)' : 'Je suis prêt(e) ♥';
+      $('btn-ready').className = myReady
+        ? 'w-full py-3.5 rounded-2xl bg-[#2E6F40] text-white font-bold shadow-sm transition'
+        : 'w-full py-3.5 rounded-2xl bg-bordeaux text-white font-bold shadow-sm hover:bg-bordeauxDark transition active:scale-[0.98]';
+
+      if (data.phase === 'lobby') {
+        showScreen('lobby');
+        if (player1.ready && player2.ready) {
+          startCountdownSequence(false);
+        }
+        return;
+      }
+
+      if (data.phase === 'countdown') {
+        showScreen('countdown');
+        return;
+      }
+
+      if (data.phase === 'ended') {
+        stopTimer();
+        showScreen('end');
+        const total = data.questionIds.length || 1;
+        $('final-score').textContent = `${data.score} / ${total} points`;
+        const ratio = data.score / total;
+        $('final-message').textContent = ratio >= 0.7
+          ? 'Vous vous lisez dans les pensées.'
+          : ratio >= 0.4
+            ? 'Une belle complicité qui grandit.'
+            : 'De nouveaux côtés à découvrir ensemble.';
+        return;
+      }
+
+      // Phase playing
+      showScreen('game');
+      const ids = data.questionIds || [];
+      const qId = ids[data.qIndex];
+      const question = QUESTIONS.find(q => q.id === qId) || QUESTIONS[0];
+
+      $('q-progress').textContent = `Question ${data.qIndex + 1} / ${ids.length}`;
+      $('q-theme').textContent = THEME_LABELS[question.theme] || 'Cœur';
+      $('question-text').textContent = question.text;
+      $('score-val').textContent = String(data.score);
+
+      const other = state.player === 'player1' ? 'player2' : 'player1';
+      const otherName = data.playerNames[other];
+      const myAns = data.players[state.player].answer;
+      const otherAns = data.players[other].answer;
+
+      document.querySelectorAll('.choice-btn').forEach(btn => {
+        const picked = myAns === btn.dataset.choice;
+        btn.disabled = !!myAns;
+        btn.className = picked
+          ? 'choice-btn py-3 px-2 rounded-2xl border-2 border-bordeaux bg-bordeaux text-white font-semibold text-sm transition'
+          : 'choice-btn py-3 px-2 rounded-2xl border-2 border-roseDoux bg-white font-semibold text-sm hover:border-bordeaux transition disabled:opacity-60';
+      });
+
+      const revealed = state.soloMode ? !!myAns : (!!myAns && !!otherAns);
+      if (!revealed) {
+        $('reveal-box').classList.add('hidden');
+        $('other-status').textContent = otherAns ? `${otherName} a répondu` : `${otherName} réfléchit…`;
+        if (!state.timerId) startQuestionTimer(data.qIndex);
+      } else {
+        stopTimer();
+        $('other-status').textContent = 'Réponses révélées';
+        const box = $('reveal-box');
+        box.classList.remove('hidden');
+        box.classList.remove('animate-pop', 'animate-shake');
+        void box.offsetWidth;
+
+        const match = state.soloMode ? true : (myAns === otherAns && myAns !== 'Temps écoulé');
+        if (match && !state.soloMode) {
+          $('reveal-verdict').textContent = '+1 point ♥';
+          $('reveal-verdict').className = 'font-bold text-base text-[#1F7A4C]';
+          box.classList.add('animate-pop');
+          burstHearts(12);
+          burstSparkles(14);
+          playMatchSound();
+        } else if (state.soloMode) {
+          $('reveal-verdict').textContent = 'Réponse enregistrée ♥';
+          $('reveal-verdict').className = 'font-bold text-base text-bordeaux';
+          box.classList.add('animate-pop');
+          playChoiceSound();
+        } else {
+          $('reveal-verdict').textContent = 'Pas d’accord cette fois';
+          $('reveal-verdict').className = 'font-bold text-base text-bordeaux';
+          box.classList.add('animate-shake');
+          playMissSound();
+        }
+        $('reveal-detail').textContent = state.soloMode
+          ? `${data.playerNames[state.player]} : ${myAns}`
+          : `${player1Name} : ${player1.answer} • ${player2Name} : ${player2.answer}`;
+      }
+    }
+
+    // Événements
+    $('btn-create').addEventListener('click', () => enterRoom(true));
+    $('btn-join').addEventListener('click', () => enterRoom(false));
+
+    $('btn-sound').addEventListener('click', () => {
+      audioEnabled = !audioEnabled;
+      $('btn-sound').textContent = audioEnabled ? '🔊' : '🔇';
+      $('btn-sound').title = audioEnabled ? 'Son activé' : 'Son désactivé';
+      if (audioEnabled) playChoiceSound();
+    });
+
+    $('btn-leave-lobby').addEventListener('click', () => {
+      stopTimer();
+      clearInterval(state.syncTimerId);
+      showScreen('home');
+    });
+
+    $('btn-copy-link').addEventListener('click', async () => {
+      const link = $('btn-copy-link').dataset.link || buildInviteLink();
+      try {
+        await navigator.clipboard.writeText(link);
+        $('btn-copy-link').textContent = 'Copié ✓';
+        setTimeout(() => { $('btn-copy-link').textContent = 'Copier le lien'; }, 1500);
+      } catch {
+        prompt('Copie ce lien :', link);
+      }
+    });
+
+    $('btn-ready').addEventListener('click', () => {
+      const data = loadRoom(state.room);
+      const current = !!data.players[state.player].ready;
+      data.players[state.player].ready = !current;
+      data.players[state.player].online = true;
+      data.players[state.player].seenAt = Date.now();
+      saveRoom(data);
+      renderFromStorage();
+    });
+
+    $('btn-solo-start').addEventListener('click', () => {
+      startCountdownSequence(true);
+    });
+
+    document.querySelectorAll('.choice-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const data = loadRoom(state.room);
+        if (data.phase !== 'playing') return;
+        if (data.players[state.player].answer) return;
+
+        data.players[state.player].answer = btn.dataset.choice;
+        btn.classList.remove('choice-selected');
+        void btn.offsetWidth;
+        btn.classList.add('choice-selected');
+        const other = state.player === 'player1' ? 'player2' : 'player1';
+
+        if (!state.soloMode && data.players[other].answer && data.players[other].answer === btn.dataset.choice && btn.dataset.choice !== 'Temps écoulé') {
+          data.score += 1;
+        }
+        saveRoom(data);
+        renderFromStorage();
+      });
+    });
+
+    $('btn-next').addEventListener('click', () => {
+      const data = loadRoom(state.room);
+      const total = data.questionIds.length;
+      if (data.qIndex + 1 >= total) {
+        data.phase = 'ended';
+      } else {
+        data.qIndex += 1;
+        data.players.player1.answer = null;
+        data.players.player2.answer = null;
+      }
+      saveRoom(data);
+      renderFromStorage();
+    });
+
+    $('btn-replay').addEventListener('click', () => enterRoom(true));
+
+    document.querySelectorAll('.emoji-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const data = loadRoom(state.room);
+        data.messages.push({ author: state.player, text: btn.textContent, at: Date.now() });
+        saveRoom(data);
+        renderFromStorage();
+      });
+    });
+
+    function touchButton(button) {
+      button.classList.remove('button-touched');
+      void button.offsetWidth;
+      button.classList.add('button-touched');
+    }
+
+    document.querySelectorAll('button').forEach(button => {
+      button.addEventListener('pointerdown', () => {
+        touchButton(button);
+        playChoiceSound();
+      });
+
+      button.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        touchButton(button);
+        playChoiceSound();
+      });
+    });
+
+    $('chat-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const input = $('chat-input');
+      const text = input.value.trim();
+      if (!text) return;
+      const data = loadRoom(state.room);
+      data.messages.push({ author: state.player, text, at: Date.now() });
+      saveRoom(data);
+      input.value = '';
+      renderFromStorage();
+    });
+
+    window.addEventListener('storage', (e) => {
+      if (e.key === storageKey(state.room)) renderFromStorage();
+    });
+
+    // Paramètres d'invitation directe (?room=...&player=...)
+    (function initFromUrl() {
+      initAmbientHearts();
+      const params = new URLSearchParams(window.location.search);
+      const p = params.get('player');
+      const r = params.get('room');
+      if (params.get('name1') && params.get('name2')) {
+        state.inviteNames = {
+          player1: params.get('name1'),
+          player2: params.get('name2')
+        };
+      }
+      if (r) $('room-input').value = r.toUpperCase();
+      if (r && p) {
+        enterRoom(false);
+      }
+    })();
+  </script>
+</body>
+</html>
