@@ -568,6 +568,7 @@
         aria-label="Activer ou désactiver le son" title="Son activé">🔊</button>
     </header>
     <p id="sync-error" class="hidden rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800" role="alert"></p>
+    <p id="audio-error" class="hidden rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900" role="alert"></p>
 
     <!-- ÉCRAN 1 : ACCUEIL -->
     <section id="screen-home" class="bg-carte border border-roseDoux rounded-3xl p-4 sm:p-5 shadow-sm flex flex-col gap-4">
@@ -1153,34 +1154,35 @@
     const $ = (id) => document.getElementById(id);
 
     let audioEnabled = true;
+    let audioUnlocked = false;
     let audioContext = null;
 
     function initAudio() {
       if (!audioContext) {
         const AudioContext = window.AudioContext || window.webkitAudioContext;
-        if (AudioContext) audioContext = new AudioContext();
+        if (!AudioContext) return Promise.reject(new Error('Web Audio is not supported by this browser.'));
+        audioContext = new AudioContext();
       }
-      if (audioContext?.state === 'suspended') audioContext.resume();
+      return audioContext.state === 'suspended' ? audioContext.resume() : Promise.resolve();
     }
 
     function playTone(frequency, duration = 0.12, delay = 0, type = 'sine', volume = 0.06) {
       if (!audioEnabled) return;
-      initAudio();
-      if (!audioContext) return;
-
-      const oscillator = audioContext.createOscillator();
-      const gain = audioContext.createGain();
-      const start = audioContext.currentTime + delay;
-      volume *= 1.35;
-      oscillator.type = type;
-      oscillator.frequency.setValueAtTime(frequency, start);
-      gain.gain.setValueAtTime(0.0001, start);
-      gain.gain.exponentialRampToValueAtTime(volume, start + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
-      oscillator.connect(gain);
-      gain.connect(audioContext.destination);
-      oscillator.start(start);
-      oscillator.stop(start + duration + 0.02);
+      initAudio().then(() => {
+        const oscillator = audioContext.createOscillator();
+        const gain = audioContext.createGain();
+        const start = audioContext.currentTime + delay;
+        volume *= 1.35;
+        oscillator.type = type;
+        oscillator.frequency.setValueAtTime(frequency, start);
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.exponentialRampToValueAtTime(volume, start + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+        oscillator.connect(gain);
+        gain.connect(audioContext.destination);
+        oscillator.start(start);
+        oscillator.stop(start + duration + 0.02);
+      }).catch(reportAudioError);
     }
 
     function playChoiceSound() {
@@ -1208,13 +1210,46 @@
       const music = $('love-story-music');
       music.volume = 0.18;
       if (music.paused) {
-        music.play().catch(() => {});
+        music.play().then(clearAudioError).catch(reportMusicError);
       }
     }
 
     function stopLoveMusic() {
       const music = $('love-story-music');
       music.pause();
+    }
+
+    function reportAudioError(error) {
+      console.error('Game audio could not start:', error);
+      $('audio-error').textContent = 'Le son est bloqué par le navigateur ou l’appareil. Vérifie le volume et autorise la lecture audio pour ce site.';
+      $('audio-error').classList.remove('hidden');
+    }
+
+    function reportMusicError(error) {
+      console.error('Background music could not be loaded or played:', error);
+      $('audio-error').textContent = 'La musique est introuvable. Publie « love-story-indila-instrumental.mp3 » dans le même dossier que index.html, puis recharge le site.';
+      $('audio-error').classList.remove('hidden');
+    }
+
+    function clearAudioError() {
+      $('audio-error').textContent = '';
+      $('audio-error').classList.add('hidden');
+    }
+
+    function updateSoundButton() {
+      $('btn-sound').textContent = audioEnabled ? '🔊' : '🔇';
+      $('btn-sound').title = audioEnabled ? 'Son activé' : 'Son désactivé';
+      $('btn-sound').setAttribute('aria-label', audioEnabled ? 'Désactiver le son' : 'Activer le son');
+    }
+
+    function activateSoundFromGesture() {
+      audioUnlocked = true;
+      const data = loadRoom(state.room);
+      if (data.phase === 'countdown' || data.phase === 'playing') startLoveMusic();
+      initAudio().then(() => {
+        clearAudioError();
+        playChoiceSound();
+      }).catch(reportAudioError);
     }
 
     function burstSparkles(count = 10) {
@@ -1975,16 +2010,23 @@
     });
 
     $('btn-sound').addEventListener('click', () => {
+      if (!audioUnlocked) {
+        audioEnabled = true;
+        updateSoundButton();
+        activateSoundFromGesture();
+        return;
+      }
       audioEnabled = !audioEnabled;
-      $('btn-sound').textContent = audioEnabled ? '🔊' : '🔇';
-      $('btn-sound').title = audioEnabled ? 'Son activé' : 'Son désactivé';
+      updateSoundButton();
       if (audioEnabled) {
-        playChoiceSound();
-        const data = loadRoom(state.room);
-        if (data.phase === 'countdown' || data.phase === 'playing') startLoveMusic();
+        activateSoundFromGesture();
       } else {
         stopLoveMusic();
       }
+    });
+
+    $('love-story-music').addEventListener('error', () => {
+      reportMusicError(new Error(`Media error ${$('love-story-music').error?.code || 'unknown'}`));
     });
 
     $('btn-leave-lobby').addEventListener('click', leaveRoom);
@@ -2088,13 +2130,27 @@
     document.querySelectorAll('button').forEach(button => {
       button.addEventListener('pointerdown', () => {
         touchButton(button);
-        playChoiceSound();
+        if (button.id === 'btn-sound' || !audioEnabled) return;
+        if (!audioUnlocked) {
+          activateSoundFromGesture();
+        } else {
+          const data = loadRoom(state.room);
+          if (data.phase === 'countdown' || data.phase === 'playing') startLoveMusic();
+          playChoiceSound();
+        }
       });
 
       button.addEventListener('keydown', (event) => {
         if (event.key !== 'Enter' && event.key !== ' ') return;
         touchButton(button);
-        playChoiceSound();
+        if (button.id === 'btn-sound' || !audioEnabled) return;
+        if (!audioUnlocked) {
+          activateSoundFromGesture();
+        } else {
+          const data = loadRoom(state.room);
+          if (data.phase === 'countdown' || data.phase === 'playing') startLoveMusic();
+          playChoiceSound();
+        }
       });
     });
 
