@@ -188,6 +188,7 @@
         class="absolute right-3 top-2 w-9 h-9 rounded-full bg-white border border-roseDoux text-bordeaux shadow-sm"
         aria-label="Activer ou désactiver le son" title="Son activé">🔊</button>
     </header>
+    <p id="sync-error" class="hidden rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800" role="alert"></p>
 
     <!-- ÉCRAN 1 : ACCUEIL -->
     <section id="screen-home" class="bg-carte border border-roseDoux rounded-3xl p-4 sm:p-5 shadow-sm flex flex-col gap-4">
@@ -245,9 +246,9 @@
 
       <div>
         <label for="room-input" class="block text-xs font-semibold uppercase tracking-wider text-muet mb-1">
-          Code du salon
+          Code du salon (vide = code automatique)
         </label>
-        <input id="room-input" type="text" maxlength="16" value="JH-2026"
+        <input id="room-input" type="text" maxlength="16" placeholder="Généré automatiquement"
           class="w-full rounded-2xl border border-roseDoux bg-white px-3.5 py-2.5 text-encre font-semibold tracking-wider uppercase focus:outline-none focus:border-bordeaux" />
       </div>
 
@@ -391,7 +392,31 @@
     </section>
   </main>
 
+  <script src="https://www.gstatic.com/firebasejs/13.5.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/13.5.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/13.5.1/firebase-database-compat.js"></script>
   <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyAX3_Dlbjnd5bR14jCO8idi3o1zzW7UB4U",
+      authDomain: "qui-de-nous-deux-88223.firebaseapp.com",
+      databaseURL: "https://qui-de-nous-deux-88223-default-rtdb.firebaseio.com",
+      projectId: "qui-de-nous-deux-88223",
+      storageBucket: "qui-de-nous-deux-88223.firebasestorage.app",
+      messagingSenderId: "848404439610",
+      appId: "1:848404439610:web:e235d4e3a20d2fe8e18b03"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const firebaseAuth = firebase.auth();
+    const firebaseDatabase = firebase.database();
+    let firebaseAuthError = null;
+    const authReady = firebaseAuth.signInAnonymously()
+      .then(credential => credential.user)
+      .catch(error => {
+        firebaseAuthError = error;
+        console.error('Firebase anonymous sign-in failed:', error);
+        return null;
+      });
+
     const QUESTIONS = [
       // Nostalgie (30)
       { id: 1, theme: 'nostalgie', text: "Qui garde le plus nos vieux souvenirs en tête ?" },
@@ -694,6 +719,8 @@
       activeScreen: null,
       isHost: true,
       inviteNames: null,
+      roomUnsubscribe: null,
+      lastRevealKey: null,
       questionCount: 10,
       theme: 'all',
       questions: [],
@@ -808,12 +835,20 @@
       return `qdn2_room_${room.toUpperCase()}`;
     }
 
+    function generateRoomCode() {
+      const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      const randomValues = new Uint8Array(8);
+      crypto.getRandomValues(randomValues);
+      return `QDN-${Array.from(randomValues, value => alphabet[value % alphabet.length]).join('')}`;
+    }
+
     function defaultRoomData(room) {
       return {
         room,
         questionCount: 10,
         theme: 'all',
         phase: 'lobby', // lobby | countdown | playing | ended
+        soloMode: false,
         questionIds: [],
         qIndex: 0,
         score: 0,
@@ -830,31 +865,27 @@
       };
     }
 
-    function loadRoom(room) {
-      try {
-        const raw = localStorage.getItem(storageKey(room));
-        if (!raw) return defaultRoomData(room);
-        const stored = JSON.parse(raw);
-        const defaults = defaultRoomData(room);
-        const hasNamedPlayers = !!(stored.players?.player1 && stored.players?.player2);
+    function normalizeRoomData(room, stored) {
+      const defaults = defaultRoomData(room);
+      const hasNamedPlayers = !!(stored.players?.player1 && stored.players?.player2);
+      let data;
 
-        if (!hasNamedPlayers) {
-          return {
-            ...defaults,
-            ...stored,
-            phase: 'lobby',
-            questionIds: [],
-            qIndex: 0,
-            score: 0,
-            playerNames: {
-              player1: 'Jenovic',
-              player2: 'Honnête'
-            },
-            players: defaults.players
-          };
-        }
-
-        return {
+      if (!hasNamedPlayers) {
+        data = {
+          ...defaults,
+          ...stored,
+          phase: 'lobby',
+          questionIds: [],
+          qIndex: 0,
+          score: 0,
+          playerNames: {
+            player1: 'Jenovic',
+            player2: 'Honnête'
+          },
+          players: defaults.players
+        };
+      } else {
+        data = {
           ...defaults,
           ...stored,
           playerNames: { ...defaults.playerNames, ...stored.playerNames },
@@ -863,16 +894,71 @@
             player2: { ...defaults.players.player2, ...stored.players.player2 }
           }
         };
+      }
+
+      const messages = data.messages || [];
+      data.messages = Array.isArray(messages)
+        ? messages
+        : Object.values(messages).sort((a, b) => (a.at || 0) - (b.at || 0));
+      return data;
+    }
+
+    function loadRoom(room) {
+      try {
+        const raw = localStorage.getItem(storageKey(room));
+        if (!raw) return defaultRoomData(room);
+        return normalizeRoomData(room, JSON.parse(raw));
       } catch {
         return defaultRoomData(room);
       }
     }
 
-    function saveRoom(data) {
+    function cacheRoom(data) {
       localStorage.setItem(storageKey(data.room), JSON.stringify(data));
       if (state.channel) {
         state.channel.postMessage({ type: 'sync', room: data.room, data });
       }
+    }
+
+    function firebaseRoomRef(room = state.room) {
+      return firebaseDatabase.ref(`rooms/${room}`);
+    }
+
+    function reportFirebaseError(error) {
+      console.error('Firebase room synchronization failed:', error);
+      const code = error?.code || '';
+      let message = 'Connexion au salon impossible. Vérifie ta connexion Internet et la configuration Firebase.';
+      if (code === 'auth/operation-not-allowed') {
+        message = 'Active la connexion anonyme dans Firebase : Authentication > Sign-in method > Anonymous.';
+      } else if (code === 'auth/unauthorized-domain') {
+        message = 'Ajoute le domaine de ton site GitHub Pages dans Firebase Authentication > Settings > Authorized domains.';
+      } else if (/PERMISSION_DENIED|permission_denied/i.test(String(error))) {
+        message = 'Firebase bloque l’accès à la base. Vérifie les règles Realtime Database pour les utilisateurs connectés.';
+      }
+      $('sync-error').textContent = message;
+      $('sync-error').classList.remove('hidden');
+    }
+
+    function clearFirebaseError() {
+      $('sync-error').textContent = '';
+      $('sync-error').classList.add('hidden');
+    }
+
+    function subscribeToRoom(room) {
+      if (state.roomUnsubscribe) state.roomUnsubscribe();
+      const roomRef = firebaseRoomRef(room);
+      const onRoomValue = snapshot => {
+        if (!snapshot.exists()) {
+          reportFirebaseError(new Error('Le salon n’existe pas dans la base Firebase.'));
+          return;
+        }
+        cacheRoom(normalizeRoomData(room, snapshot.val()));
+        clearFirebaseError();
+        renderFromStorage();
+      };
+      const onRoomError = error => reportFirebaseError(error);
+      roomRef.on('value', onRoomValue, onRoomError);
+      state.roomUnsubscribe = () => roomRef.off('value', onRoomValue);
     }
 
     function pickQuestions(count, theme) {
@@ -929,16 +1015,20 @@
       $('btn-copy-link').dataset.link = link;
     }
 
-    function heartbeat() {
-      const data = loadRoom(state.room);
-      const me = data.players[state.player];
-      if (!me) return;
-      me.online = true;
-      me.seenAt = Date.now();
-      saveRoom(data);
+    async function heartbeat() {
+      try {
+        const user = await authReady;
+        if (!user) throw firebaseAuthError || new Error('Firebase authentication is unavailable.');
+        await firebaseDatabase.ref(`rooms/${state.room}/players/${state.player}`).update({
+          online: true,
+          seenAt: Date.now()
+        });
+      } catch (error) {
+        reportFirebaseError(error);
+      }
     }
 
-    function enterRoom(asHost) {
+    async function enterRoom(asHost) {
       let playerNames = null;
       if (asHost) {
         playerNames = {
@@ -956,39 +1046,73 @@
         state.player = 'player2';
       }
 
-      const code = ($('room-input').value || 'JH-2026').trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
-      state.room = code || 'JH-2026';
+      const enteredCode = $('room-input').value.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+      if (!enteredCode && !asHost) {
+        alert('Saisis le code du salon ou ouvre le lien d’invitation.');
+        $('room-input').focus();
+        return;
+      }
+      state.room = enteredCode || generateRoomCode();
+      $('room-input').value = state.room;
       state.isHost = asHost;
       state.soloMode = false;
       state.countdownRunning = false;
+      clearFirebaseError();
+      clearInterval(state.syncTimerId);
+      if (state.roomUnsubscribe) {
+        state.roomUnsubscribe();
+        state.roomUnsubscribe = null;
+      }
 
       if (state.channel) state.channel.close();
       state.channel = new BroadcastChannel(`qdn2_${state.room}`);
       state.channel.onmessage = () => renderFromStorage();
 
-      let data = loadRoom(state.room);
-      if (asHost) {
-        data.playerNames = playerNames;
-        data.questionCount = parseInt($('question-count').value, 10) || 10;
-        data.theme = $('theme-select').value || 'all';
-        data.phase = 'lobby';
-        data.countdownStart = null;
-        data.questionIds = [];
-        data.qIndex = 0;
-        data.score = 0;
-        data.players.player1.ready = false;
-        data.players.player2.ready = false;
-        data.players.player1.answer = null;
-        data.players.player2.answer = null;
-      } else if (state.inviteNames) {
-        data.playerNames = state.inviteNames;
+      try {
+        const user = await authReady;
+        if (!user) throw firebaseAuthError || new Error('Firebase authentication is unavailable.');
+
+        let data;
+        if (asHost) {
+          data = defaultRoomData(state.room);
+          data.playerNames = playerNames;
+          data.questionCount = parseInt($('question-count').value, 10) || 10;
+          data.theme = $('theme-select').value || 'all';
+          data.players.player1.online = true;
+          data.players.player1.seenAt = Date.now();
+          await firebaseRoomRef().set(data);
+        } else {
+          const snapshot = await firebaseRoomRef().once('value');
+          if (!snapshot.exists()) throw new Error('Salon introuvable. Demande à la personne qui l’a créé de renvoyer son lien.');
+          data = normalizeRoomData(state.room, snapshot.val());
+        }
+
+        const playerRef = firebaseDatabase.ref(`rooms/${state.room}/players/${state.player}`);
+        await playerRef.onDisconnect().update({
+          online: false,
+          ready: false,
+          seenAt: firebase.database.ServerValue.TIMESTAMP
+        });
+        await playerRef.update({
+          online: true,
+          ready: false,
+          seenAt: Date.now()
+        });
+
+        data.players[state.player].online = true;
+        data.players[state.player].ready = false;
+        data.players[state.player].seenAt = Date.now();
+        cacheRoom(data);
+        subscribeToRoom(state.room);
+        clearFirebaseError();
+      } catch (error) {
+        reportFirebaseError(error);
+        return;
       }
+
+      const data = loadRoom(state.room);
       $('player1-name').value = data.playerNames.player1;
       $('player2-name').value = data.playerNames.player2;
-      data.players[state.player].online = true;
-      data.players[state.player].seenAt = Date.now();
-      saveRoom(data);
-
       $('lobby-room-code').textContent = state.room;
       updateInviteLinks();
       showScreen('lobby');
@@ -997,11 +1121,11 @@
       clearInterval(state.syncTimerId);
       state.syncTimerId = setInterval(() => {
         heartbeat();
-        renderFromStorage();
-      }, 1000);
+      }, 4000);
     }
 
-    function startCountdownSequence(solo = false) {
+    async function startCountdownSequence(solo = false) {
+      if (!state.isHost) return;
       if (state.countdownRunning) return;
       state.countdownRunning = true;
       state.soloMode = solo;
@@ -1014,8 +1138,25 @@
         data.score = 0;
       }
       data.phase = 'countdown';
+      data.soloMode = solo;
       data.countdownStart = Date.now();
-      saveRoom(data);
+      try {
+        await firebaseRoomRef().update({
+          phase: data.phase,
+          soloMode: data.soloMode,
+          questionIds: data.questionIds,
+          qIndex: data.qIndex,
+          score: data.score,
+          countdownStart: data.countdownStart,
+          'players/player1/answer': null,
+          'players/player2/answer': null
+        });
+        cacheRoom(data);
+      } catch (error) {
+        state.countdownRunning = false;
+        reportFirebaseError(error);
+        return;
+      }
 
       showScreen('countdown');
       let count = 3;
@@ -1033,13 +1174,16 @@
         } else {
           clearInterval(iv);
           playTone(784, 0.28, 0, 'triangle', 0.07);
-          const live = loadRoom(state.room);
-          live.phase = 'playing';
-          live.players.player1.answer = null;
-          live.players.player2.answer = null;
-          saveRoom(live);
-          state.countdownRunning = false;
-          renderFromStorage();
+          firebaseRoomRef().update({
+            phase: 'playing',
+            'players/player1/answer': null,
+            'players/player2/answer': null
+          }).then(() => {
+            state.countdownRunning = false;
+          }).catch(error => {
+            state.countdownRunning = false;
+            reportFirebaseError(error);
+          });
         }
       }, 850);
     }
@@ -1048,6 +1192,30 @@
       clearInterval(state.timerId);
       state.timerId = null;
       $('q-timer')?.classList.remove('timer-warning');
+    }
+
+    async function leaveRoom() {
+      stopTimer();
+      clearInterval(state.syncTimerId);
+      if (state.roomUnsubscribe) {
+        state.roomUnsubscribe();
+        state.roomUnsubscribe = null;
+      }
+      if (state.channel) {
+        state.channel.close();
+        state.channel = null;
+      }
+      try {
+        await firebaseDatabase.ref(`rooms/${state.room}/players/${state.player}`).update({
+          online: false,
+          ready: false,
+          seenAt: Date.now()
+        });
+      } catch (error) {
+        reportFirebaseError(error);
+      }
+      $('room-input').value = '';
+      showScreen('home');
     }
 
     function startQuestionTimer(qIndex) {
@@ -1068,12 +1236,51 @@
           const data = loadRoom(state.room);
           if (data.phase !== 'playing' || data.qIndex !== qIndex) return;
           if (!data.players[state.player].answer) {
-            data.players[state.player].answer = 'Temps écoulé';
-            saveRoom(data);
+            submitAnswer('Temps écoulé');
           }
-          renderFromStorage();
         }
       }, 1000);
+    }
+
+    async function submitAnswer(answer) {
+      const other = state.player === 'player1' ? 'player2' : 'player1';
+      try {
+        const result = await firebaseRoomRef().transaction(current => {
+          if (!current || current.phase !== 'playing' || current.players?.[state.player]?.answer) return;
+          current.players[state.player].answer = answer;
+          if (!current.soloMode
+            && current.players[other]?.answer
+            && current.players[other].answer === answer
+            && answer !== 'Temps écoulé') {
+            current.score = (current.score || 0) + 1;
+          }
+          return current;
+        });
+        if (!result.committed) return;
+        cacheRoom(normalizeRoomData(state.room, result.snapshot.val()));
+      } catch (error) {
+        reportFirebaseError(error);
+      }
+    }
+
+    async function advanceQuestion() {
+      const expectedIndex = loadRoom(state.room).qIndex;
+      try {
+        const result = await firebaseRoomRef().transaction(current => {
+          if (!current || current.phase !== 'playing' || current.qIndex !== expectedIndex) return;
+          const nextIndex = current.qIndex + 1;
+          current.phase = nextIndex >= current.questionIds.length ? 'ended' : 'playing';
+          current.qIndex = Math.min(nextIndex, current.questionIds.length - 1);
+          current.players.player1.answer = null;
+          current.players.player2.answer = null;
+          return current;
+        });
+        if (result.committed) {
+          cacheRoom(normalizeRoomData(state.room, result.snapshot.val()));
+        }
+      } catch (error) {
+        reportFirebaseError(error);
+      }
     }
 
     function renderChat(messages) {
@@ -1096,6 +1303,7 @@
 
     function renderFromStorage() {
       const data = loadRoom(state.room);
+      state.soloMode = !!data.soloMode;
       renderChat(data.messages);
 
       const now = Date.now();
@@ -1103,8 +1311,8 @@
       const player2Name = data.playerNames.player2;
       const player1 = data.players.player1;
       const player2 = data.players.player2;
-      const player1Online = player1.online && (now - player1.seenAt < 6000);
-      const player2Online = player2.online && (now - player2.seenAt < 6000);
+      const player1Online = player1.online && (now - player1.seenAt < 10000);
+      const player2Online = player2.online && (now - player2.seenAt < 10000);
 
       $('lobby-player1-name').textContent = player1Name;
       $('lobby-player2-name').textContent = player2Name;
@@ -1122,6 +1330,7 @@
       $('player2-name').value = player2Name;
       document.querySelector('[data-choice="player1"]').textContent = player1Name;
       document.querySelector('[data-choice="player2"]').textContent = player2Name;
+      $('btn-solo-start').classList.toggle('hidden', !state.isHost);
 
       const myReady = !!data.players[state.player].ready;
       $('btn-ready').textContent = myReady ? 'Prêt ✓ (en attente)' : 'Je suis prêt(e) ♥';
@@ -1131,7 +1340,7 @@
 
       if (data.phase === 'lobby') {
         showScreen('lobby');
-        if (player1.ready && player2.ready) {
+        if (state.isHost && player1.ready && player2.ready) {
           startCountdownSequence(false);
         }
         return;
@@ -1145,6 +1354,7 @@
       if (data.phase === 'ended') {
         stopTimer();
         showScreen('end');
+        $('btn-replay').classList.toggle('hidden', !state.isHost);
         const total = data.questionIds.length || 1;
         $('final-score').textContent = `${data.score} / ${total} points`;
         const ratio = data.score / total;
@@ -1182,6 +1392,7 @@
 
       const revealed = state.soloMode ? !!myAns : (!!myAns && !!otherAns);
       if (!revealed) {
+        state.lastRevealKey = null;
         $('reveal-box').classList.add('hidden');
         $('other-status').textContent = otherAns ? `${otherName} a répondu` : `${otherName} réfléchit…`;
         if (!state.timerId) startQuestionTimer(data.qIndex);
@@ -1189,28 +1400,41 @@
         stopTimer();
         $('other-status').textContent = 'Réponses révélées';
         const box = $('reveal-box');
+        const revealKey = `${data.qIndex}:${myAns}:${otherAns}:${state.soloMode}`;
+        const shouldAnimateReveal = state.lastRevealKey !== revealKey;
+        state.lastRevealKey = revealKey;
         box.classList.remove('hidden');
-        box.classList.remove('animate-pop', 'animate-shake');
-        void box.offsetWidth;
 
         const match = state.soloMode ? true : (myAns === otherAns && myAns !== 'Temps écoulé');
         if (match && !state.soloMode) {
           $('reveal-verdict').textContent = '+1 point ♥';
           $('reveal-verdict').className = 'font-bold text-base text-[#1F7A4C]';
-          box.classList.add('animate-pop');
-          burstHearts(12);
-          burstSparkles(14);
-          playMatchSound();
+          if (shouldAnimateReveal) {
+            box.classList.remove('animate-pop', 'animate-shake');
+            void box.offsetWidth;
+            box.classList.add('animate-pop');
+            burstHearts(12);
+            burstSparkles(14);
+            playMatchSound();
+          }
         } else if (state.soloMode) {
           $('reveal-verdict').textContent = 'Réponse enregistrée ♥';
           $('reveal-verdict').className = 'font-bold text-base text-bordeaux';
-          box.classList.add('animate-pop');
-          playChoiceSound();
+          if (shouldAnimateReveal) {
+            box.classList.remove('animate-pop', 'animate-shake');
+            void box.offsetWidth;
+            box.classList.add('animate-pop');
+            playChoiceSound();
+          }
         } else {
           $('reveal-verdict').textContent = 'Pas d’accord cette fois';
           $('reveal-verdict').className = 'font-bold text-base text-bordeaux';
-          box.classList.add('animate-shake');
-          playMissSound();
+          if (shouldAnimateReveal) {
+            box.classList.remove('animate-pop', 'animate-shake');
+            void box.offsetWidth;
+            box.classList.add('animate-shake');
+            playMissSound();
+          }
         }
         $('reveal-detail').textContent = state.soloMode
           ? `${data.playerNames[state.player]} : ${myAns}`
@@ -1229,11 +1453,7 @@
       if (audioEnabled) playChoiceSound();
     });
 
-    $('btn-leave-lobby').addEventListener('click', () => {
-      stopTimer();
-      clearInterval(state.syncTimerId);
-      showScreen('home');
-    });
+    $('btn-leave-lobby').addEventListener('click', leaveRoom);
 
     $('btn-copy-link').addEventListener('click', async () => {
       const link = $('btn-copy-link').dataset.link || buildInviteLink();
@@ -1246,14 +1466,19 @@
       }
     });
 
-    $('btn-ready').addEventListener('click', () => {
+    $('btn-ready').addEventListener('click', async () => {
       const data = loadRoom(state.room);
       const current = !!data.players[state.player].ready;
-      data.players[state.player].ready = !current;
-      data.players[state.player].online = true;
-      data.players[state.player].seenAt = Date.now();
-      saveRoom(data);
-      renderFromStorage();
+      try {
+        await firebaseDatabase.ref(`rooms/${state.room}/players/${state.player}`).update({
+          ready: !current,
+          online: true,
+          seenAt: Date.now()
+        });
+        clearFirebaseError();
+      } catch (error) {
+        reportFirebaseError(error);
+      }
     });
 
     $('btn-solo-start').addEventListener('click', () => {
@@ -1266,43 +1491,32 @@
         if (data.phase !== 'playing') return;
         if (data.players[state.player].answer) return;
 
-        data.players[state.player].answer = btn.dataset.choice;
         btn.classList.remove('choice-selected');
         void btn.offsetWidth;
         btn.classList.add('choice-selected');
-        const other = state.player === 'player1' ? 'player2' : 'player1';
-
-        if (!state.soloMode && data.players[other].answer && data.players[other].answer === btn.dataset.choice && btn.dataset.choice !== 'Temps écoulé') {
-          data.score += 1;
-        }
-        saveRoom(data);
-        renderFromStorage();
+        submitAnswer(btn.dataset.choice);
       });
     });
 
-    $('btn-next').addEventListener('click', () => {
-      const data = loadRoom(state.room);
-      const total = data.questionIds.length;
-      if (data.qIndex + 1 >= total) {
-        data.phase = 'ended';
-      } else {
-        data.qIndex += 1;
-        data.players.player1.answer = null;
-        data.players.player2.answer = null;
-      }
-      saveRoom(data);
-      renderFromStorage();
-    });
+    $('btn-next').addEventListener('click', advanceQuestion);
 
     $('btn-replay').addEventListener('click', () => enterRoom(true));
 
+    async function sendChatMessage(text) {
+      try {
+        await firebaseRoomRef().child('messages').push({
+          author: state.player,
+          text,
+          at: Date.now()
+        });
+        clearFirebaseError();
+      } catch (error) {
+        reportFirebaseError(error);
+      }
+    }
+
     document.querySelectorAll('.emoji-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        const data = loadRoom(state.room);
-        data.messages.push({ author: state.player, text: btn.textContent, at: Date.now() });
-        saveRoom(data);
-        renderFromStorage();
-      });
+      btn.addEventListener('click', () => sendChatMessage(btn.textContent));
     });
 
     function touchButton(button) {
@@ -1329,11 +1543,8 @@
       const input = $('chat-input');
       const text = input.value.trim();
       if (!text) return;
-      const data = loadRoom(state.room);
-      data.messages.push({ author: state.player, text, at: Date.now() });
-      saveRoom(data);
       input.value = '';
-      renderFromStorage();
+      sendChatMessage(text);
     });
 
     window.addEventListener('storage', (e) => {
