@@ -1263,6 +1263,34 @@
       showScreen('home');
     }
 
+    async function replayInSameRoom() {
+      stopTimer();
+      clearAutoAdvanceTimer();
+      state.countdownRunning = false;
+
+      try {
+        await firebaseRoomRef().update({
+          phase: 'lobby',
+          soloMode: false,
+          questionIds: [],
+          qIndex: 0,
+          score: 0,
+          countdownStart: null,
+          'players/player1/answer': null,
+          'players/player2/answer': null,
+          'players/player1/ready': false,
+          'players/player2/ready': false
+        });
+        const snapshot = await firebaseRoomRef().once('value');
+        if (snapshot.exists()) {
+          cacheRoom(normalizeRoomData(state.room, snapshot.val()));
+        }
+        clearFirebaseError();
+      } catch (error) {
+        reportFirebaseError(error);
+      }
+    }
+
     function startQuestionTimer(qIndex) {
       stopTimer();
       state.timeLeft = 15;
@@ -1402,7 +1430,6 @@
       if (data.phase === 'ended') {
         stopTimer();
         showScreen('end');
-        $('btn-replay').classList.toggle('hidden', !state.isHost);
         const total = data.questionIds.length || 1;
         $('final-score').textContent = `${data.score} / ${total} points`;
         const ratio = data.score / total;
@@ -1566,7 +1593,7 @@
       });
     });
 
-    $('btn-replay').addEventListener('click', () => enterRoom(true));
+    $('btn-replay').addEventListener('click', replayInSameRoom);
 
     async function sendChatMessage(text) {
       try {
