@@ -118,6 +118,32 @@
       padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
     }
 
+    @media (max-width: 640px) {
+      html.chat-composing,
+      body.chat-composing {
+        overflow-y: hidden;
+      }
+
+      body.chat-composing #chat-panel {
+        position: fixed;
+        left: 50%;
+        bottom: var(--chat-keyboard-offset, 0px);
+        transform: translateX(-50%);
+        width: min(calc(100% - 1.5rem), 27rem);
+        z-index: 50;
+      }
+
+      body.chat-composing #screen-game {
+        position: relative;
+        top: var(--chat-game-offset, 0px);
+      }
+
+      body.chat-composing #chat-messages,
+      body.chat-composing #chat-panel .emoji-btn {
+        display: none;
+      }
+    }
+
     @keyframes cardIn {
       from { opacity: 0; transform: translateY(12px) scale(0.98); }
       to { opacity: 1; transform: translateY(0) scale(1); }
@@ -1586,6 +1612,67 @@
       input.value = '';
       sendChatMessage(text);
     });
+
+    const chatInput = $('chat-input');
+    let chatScrollPosition = { x: 0, y: 0 };
+    let chatInitialViewportHeight = 0;
+    let chatPointerFocus = false;
+    let chatBlurTimerId = null;
+
+    function updateChatKeyboardOffset() {
+      const viewport = window.visualViewport;
+      const visibleHeight = viewport?.height || window.innerHeight;
+      const keyboardOffset = viewport
+        ? Math.max(0, window.innerHeight - viewport.offsetTop - viewport.height)
+        : 0;
+      document.documentElement.style.setProperty('--chat-keyboard-offset', `${keyboardOffset}px`);
+
+      const game = $('screen-game');
+      if (visibleHeight < chatInitialViewportHeight - 100 && !game.classList.contains('hidden')) {
+        const composerTop = $('chat-panel').getBoundingClientRect().top;
+        const questionBottom = $('question-card').getBoundingClientRect().bottom;
+        const timerTop = $('q-timer').getBoundingClientRect().top;
+        const shift = Math.min(0, composerTop - 12 - questionBottom);
+        const maxShift = Math.max(0, timerTop - 8);
+        document.documentElement.style.setProperty('--chat-game-offset', `${Math.max(shift, -maxShift)}px`);
+      } else {
+        document.documentElement.style.setProperty('--chat-game-offset', '0px');
+      }
+    }
+
+    chatInput.addEventListener('pointerdown', () => {
+      chatScrollPosition = { x: window.scrollX, y: window.scrollY };
+      chatInitialViewportHeight = window.visualViewport?.height || window.innerHeight;
+      chatPointerFocus = true;
+    });
+
+    chatInput.addEventListener('focus', () => {
+      clearTimeout(chatBlurTimerId);
+      if (!chatPointerFocus) {
+        chatScrollPosition = { x: window.scrollX, y: window.scrollY };
+        chatInitialViewportHeight = window.visualViewport?.height || window.innerHeight;
+      }
+      chatPointerFocus = false;
+      document.documentElement.classList.add('chat-composing');
+      document.body.classList.add('chat-composing');
+      updateChatKeyboardOffset();
+      requestAnimationFrame(() => window.scrollTo(chatScrollPosition.x, chatScrollPosition.y));
+    });
+
+    chatInput.addEventListener('blur', () => {
+      clearTimeout(chatBlurTimerId);
+      chatBlurTimerId = setTimeout(() => {
+        if (document.activeElement === chatInput) return;
+        document.documentElement.classList.remove('chat-composing');
+        document.body.classList.remove('chat-composing');
+        document.documentElement.style.removeProperty('--chat-keyboard-offset');
+        document.documentElement.style.removeProperty('--chat-game-offset');
+      }, 300);
+    });
+
+    window.visualViewport?.addEventListener('resize', updateChatKeyboardOffset);
+    window.visualViewport?.addEventListener('scroll', updateChatKeyboardOffset);
+    window.addEventListener('resize', updateChatKeyboardOffset);
 
     window.addEventListener('storage', (e) => {
       if (e.key === storageKey(state.room)) renderFromStorage();
