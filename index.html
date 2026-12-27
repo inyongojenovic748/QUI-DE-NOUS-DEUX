@@ -547,7 +547,7 @@
 <body class="flex flex-col items-center justify-start w-full overflow-x-hidden">
   <div id="ambient-hearts" aria-hidden="true"></div>
   <div id="burst-layer" aria-hidden="true"></div>
-  <audio id="love-story-music" src="./love-story-indila-instrumental.mp3" loop preload="auto"></audio>
+  <audio id="love-story-music" src="./Love%20Story%20by%20Indila%28Ethereal%20Instrumental%20Full%20Version%29.mp3" loop preload="auto"></audio>
 
   <main class="relative z-10 w-full max-w-md flex-1 flex flex-col px-3 py-3 sm:py-5 gap-3 min-w-0">
     <!-- En-tête compact -->
@@ -1227,7 +1227,7 @@
 
     function reportMusicError(error) {
       console.error('Background music could not be loaded or played:', error);
-      $('audio-error').textContent = 'La musique est introuvable. Publie « love-story-indila-instrumental.mp3 » dans le même dossier que index.html, puis recharge le site.';
+      $('audio-error').textContent = 'La musique est introuvable. Vérifie que le fichier « Love Story by Indila(Ethereal Instrumental Full Version).mp3 » est publié dans le même dossier que index.html.';
       $('audio-error').classList.remove('hidden');
     }
 
